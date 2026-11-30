@@ -1,10 +1,10 @@
 .minefield {
   --rows: 9;
   --columns: 9;
-  // Square cells filling the stage, under the Dig/Flag toggle.
+  // Square cells filling the stage, under the Dig/Flag toggle, less the grid's 1px lines and border.
   --cell: min(
-    calc(var(--stage-width, 100vw) / var(--columns)),
-    calc((var(--stage-height, 100vh) - 3rem) / var(--rows)),
+    calc((var(--stage-width, 100vw) - var(--columns) * 1px - 4px) / var(--columns)),
+    calc((var(--stage-height, 100vh) - 3rem - var(--rows) * 1px - 4px) / var(--rows)),
     2.4rem
   );
   display: grid;

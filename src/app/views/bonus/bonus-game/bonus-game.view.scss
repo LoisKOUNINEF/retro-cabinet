@@ -1,3 +1,5 @@
+@use "mixins";
+
 // The bonus games reuse the game page's look (.game__* in views/game/game.view.scss):
 // header, textured stage, panel sections, buttons and the Options frame.
 // Only each game's own tweaks live here, under bonus-game--<id>.
@@ -7,5 +9,18 @@
   // A small board: it sizes itself (see its component), so the stage hugs it a little.
   .game__stage {
     min-height: min(calc(var(--stage-height) + 2 * var(--stage-padding)), 34rem);
+  }
+}
+
+// Phones: the stage is the whole height under the header (game.view.scss), not .game's 65dvh.
+// These boards size themselves from --stage-height, so they get it all.
+@include mixins.respond-to(medium) {
+  .bonus-game--wari,
+  .bonus-game--code-breaker,
+  .bonus-game--minefield,
+  .bonus-game--matching-pairs {
+    .game__stage {
+      --stage-height: calc(100dvh - var(--header-height) - var(--gap) - 2 * var(--stage-padding));
+    }
   }
 }

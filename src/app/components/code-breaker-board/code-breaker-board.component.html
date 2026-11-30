@@ -1,4 +1,4 @@
-<div class="code-breaker code-breaker--pegs-${config.pegs} code-breaker--tries-${config.tries}">
+<div class="code-breaker code-breaker--pegs-${config.pegs} code-breaker--tries-${config.tries} code-breaker--colours-${config.palette.length}">
   ${codeRow(config)}
   <ol class="code-breaker__rows" aria-label="Your guesses" data-catalog="rows"></ol>
   ${nutinIf(!config.locked, () => html`
