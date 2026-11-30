@@ -15,9 +15,9 @@ import { DEFAULT_TOUCH, SAVE_VERSION, cryptoRandom, isFireKey, pick, type Game, 
 import { PersistenceService, validSettings } from '../../services/persistence/persistence.service.js';
 import { GAMES, gamePath, type GameId } from '../../games/registry.js';
 import { createGamesMenu } from '../../components/games-menu/games-menu.js';
+import { HudDrawer } from './hud-drawer.js';
 import { showRewardBanner } from '../../components/reward-notices/reward-notices.js';
 import { checkScoreReward } from '../../services/reward/reward.js';
-import type { DrawerElement } from 'a11y-elements/overlays/drawer/element';
 import type { DropdownElement } from 'a11y-elements/overlays/dropdown/element';
 
 const templateFn = (game: Game, hasPreview: boolean, hasOptions: boolean) => html`__TEMPLATE_PLACEHOLDER__`;
@@ -25,8 +25,6 @@ const templateFn = (game: Game, hasPreview: boolean, hasOptions: boolean) => htm
 // The left mouse button among the fire keys held to cease auto-fire (GameView._fireHeld).
 const MOUSE_FIRE = 'Mouse';
 const PREVENTED_KEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
-// Phones ($breakpoints.medium in styles/base/_mixins.scss): the HUD panel moves into a drawer.
-const MOBILE_QUERY = '(max-width: 768px)';
 
 // One view for every game: renders once, then the loop repaints the board and HUD
 // directly on each tick. Changing an option builds a new game and re-renders.
@@ -82,16 +80,10 @@ export class GameView extends View {
   private _mouseRepeat: ReturnType<typeof setInterval> | null = null;
   // Auto-fire on the keyboard (and mouse): the fire keys held down to cease fire.
   private readonly _fireHeld = new Set<string>();
-  // Phones: the HUD drawer, created on first use, and the media query that moves the panel.
-  private _drawer: DrawerElement | null = null;
-  private _mobileQuery: MediaQueryList | null = null;
+  // Phones: the HUD panel goes into a drawer; the header has play/pause.
+  private readonly _hud = new HudDrawer();
   // The header's games menu, anchored to the "← Games" button of the current render.
   private _gamesMenu: DropdownElement | null = null;
-  // The current render's panel and Next box, wherever they were moved.
-  private _panel: HTMLElement | null = null;
-  private _next: HTMLElement | null = null;
-  // Focused in the drawer before a render (e.g. an option changed): focused again after it.
-  private _drawerFocus: HTMLElement | null = null;
   private _started = false;
   // Restored from a save and not resumed yet.
   private _restored = false;
@@ -166,8 +158,7 @@ export class GameView extends View {
     document.addEventListener('visibilitychange', this._onBlur);
     window.addEventListener('blur', this._onBlur);
     window.addEventListener('pagehide', this._onBlur);
-    this._mobileQuery = window.matchMedia?.(MOBILE_QUERY) ?? null;
-    this._mobileQuery?.addEventListener('change', this._onLayoutChange);
+    this._hud.listen();
   }
 
   override onExit(): void {
@@ -177,8 +168,7 @@ export class GameView extends View {
     document.removeEventListener('visibilitychange', this._onBlur);
     window.removeEventListener('blur', this._onBlur);
     window.removeEventListener('pagehide', this._onBlur);
-    this._mobileQuery?.removeEventListener('change', this._onLayoutChange);
-    this._mobileQuery = null;
+    this._hud.unlisten();
   }
 
   override documentTitle(): string {
@@ -190,14 +180,11 @@ export class GameView extends View {
   }
 
   protected override onBeforeRender(): void {
-    const active = document.activeElement;
-    this._drawerFocus = active instanceof HTMLElement && this._drawer?.contains(active) ? active : null;
+    this._hud.beforeRender();
   }
 
   protected override onAfterRender(): void {
-    this._panel = this.element.querySelector<HTMLElement>('.game__panel');
-    this._next = this.element.querySelector<HTMLElement>('.game__next');
-    if (this.isMobile) this.undockPanel();
+    this._hud.afterRender(this.element);
     // A new render has a new button: the menu follows it.
     this.gamesMenu().anchorElement = this.element.querySelector<HTMLElement>('#game-menu-button');
     this.update();
@@ -206,55 +193,9 @@ export class GameView extends View {
   protected override onBeforeDestroy(): void {
     this.stopMouseRepeat();
     // Overlays live in <body>: nothing removes them with the view.
-    this._drawer?.remove();
-    this._drawer = null;
+    this._hud.destroy();
     this._gamesMenu?.remove();
     this._gamesMenu = null;
-  }
-
-  private get isMobile(): boolean {
-    return window.matchMedia?.(MOBILE_QUERY).matches ?? false;
-  }
-
-  private readonly _onLayoutChange = (event: MediaQueryListEvent): void => {
-    if (event.matches) this.undockPanel();
-    else this.dockPanel();
-  };
-
-  // Phones: the HUD panel goes into the drawer and Next above the board, so the board
-  // gets the whole screen. Runs after each render, which builds both anew in the view.
-  private undockPanel(): void {
-    const panel = this._panel;
-    if (!panel) return;
-    const drawer = this.drawer();
-    // The previous render's panel, emptied of its kept children.
-    drawer.querySelectorAll(':scope > .game__panel').forEach((old) => old !== panel && old.remove());
-    drawer.append(panel);
-    if (this._next) this.element.querySelector('.game__stage')?.prepend(this._next);
-    if (this._drawerFocus?.isConnected) this._drawerFocus.focus();
-    this._drawerFocus = null;
-  }
-
-  // Back to the side of the board, as on desktop.
-  private dockPanel(): void {
-    const panel = this._panel;
-    if (!panel) return;
-    if (this._drawer) this._drawer.open = false;
-    this.element.querySelector('.game__stage')?.after(panel);
-    if (this._next) panel.prepend(this._next);
-  }
-
-  private drawer(): DrawerElement {
-    if (this._drawer) return this._drawer;
-    // Loaded on first use. Until it's defined, the element stays hidden (a11y.css) and
-    // `open` is applied once it upgrades.
-    import('a11y-elements/overlays/drawer').catch(() => {});
-    const drawer = document.createElement('a11y-drawer') as DrawerElement;
-    drawer.id = 'game-hud';
-    drawer.setAttribute('edge', 'right');
-    drawer.setAttribute('dialog-label', 'Game info');
-    document.body.append(drawer);
-    return this._drawer = drawer;
   }
 
   // The header's games menu: home, every game (this one marked current), and a random other one.
@@ -277,7 +218,7 @@ export class GameView extends View {
   protected _openHud(): void {
     this.pause();
     this.update();
-    this.drawer().open = true;
+    this._hud.open();
   }
 
   // The saved game if there is a usable one, else a new game with the remembered options.

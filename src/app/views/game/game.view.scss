@@ -3,8 +3,8 @@
 
 // Board on the left, filling the height; the panel on its right (under it on mobile).
 // --stage-width/--stage-height tell every grid and canvas how much room it has.
-// The game view (.game--hud-drawer) differs on phones: the board fills the screen, Next above
-// it, and the panel goes into the HUD drawer (GameView.undockPanel).
+// The game pages (.game--hud-drawer, cabinet and bonus games) differ on phones: the board fills
+// the screen, Next above it, and the panel goes into the HUD drawer (views/game/hud-drawer.ts).
 .game {
   // The panel grows with the screen, so it stays readable on large ones.
   --panel-width: clamp(18rem, 24vw, 28rem);
@@ -44,13 +44,14 @@
   }
 
   // The touch controls show (touch-controls.component.scss): the D-pad is 144px, 1.5rem off the bottom.
+  // Only the cabinet's games have them (.game--touch-controls), not the bonus games.
   @media (pointer: coarse) {
-    .game--hud-drawer {
+    .game--touch-controls {
       --controls-height: calc(144px + 2rem + env(safe-area-inset-bottom));
     }
   }
 
-  .touch .game--hud-drawer {
+  .touch .game--touch-controls {
     --controls-height: calc(144px + 2rem + env(safe-area-inset-bottom));
   }
 }
@@ -68,7 +69,7 @@
   }
 }
 
-// Play/pause (touch screens) and the HUD drawer's button (phones).
+// Play/pause, or New for turn-based bonus games (touch screens and phones), and the HUD drawer's button (phones).
 .game__toolbar {
   flex: none;
   display: flex;
@@ -99,6 +100,34 @@
   }
 }
 
+// Turn-based bonus games' New (round), in the header where the cabinet's have play/pause:
+// the same look and the same visibility (play-toggle.component.scss).
+.game__header-new {
+  display: none;
+  height: 40px;
+  padding: 0 0.75rem;
+  border: 2px solid var(--primary);
+  border-radius: 8px;
+  background: var(--primary);
+  color: var(--bg-app);
+  font: inherit;
+  font-weight: bold;
+  touch-action: manipulation;
+  cursor: pointer;
+
+  @media (pointer: coarse) {
+    display: block;
+  }
+
+  @include mixins.respond-to(medium) {
+    display: block;
+  }
+}
+
+.touch .game__header-new {
+  display: block;
+}
+
 .game__back {
   flex: none;
   padding: 0;
@@ -118,7 +147,6 @@
 
 .game__title {
   font-size: 1.75rem;
-  font-weight: bold;
 
   // Room for the back link and the toolbar: the title is the one that gets cut.
   @include mixins.respond-to(medium) {
@@ -212,7 +240,6 @@
 .game__section-title,
 .game__section .score-table__title {
   font-size: 0.75rem;
-  font-weight: bold;
   text-transform: uppercase;
   letter-spacing: 0.15rem;
   color: var(--secondary);
@@ -253,13 +280,9 @@
   --a11y-modal-color-secondary: var(--secondary);
   --a11y-modal-color-text: var(--text);
 
-  // Play/pause is in the header: the drawer keeps New game only.
+  // Play/pause (or a turn-based bonus game's New) is in the header: the drawer leaves it out.
   .game__toggle {
     display: none;
-  }
-  // Manaspace draws no ×.
-  .a11y-modal-close-button {
-    font-family: monospace;
   }
 }
 
@@ -438,7 +461,7 @@
   gap: 1rem;
 
   // The closed box only: the open list stays the system popup (keyboard, accessibility).
-  // The ▼ is two gradient half-squares, as Manaspace has no glyph for it.
+  // The ▼ is two gradient half-squares: the page's fonts have no glyph for it.
   select {
     appearance: none;
     min-width: 8rem;
@@ -453,7 +476,7 @@
     font: inherit;
     font-weight: bold;
     // A fixed line height: "normal" follows the font's metrics, and Chrome keeps the fallback
-    // font's height until something relays the select out after Manaspace loads.
+    // font's height until something relays the select out after the web font loads.
     line-height: 1.1;
     cursor: pointer;
 

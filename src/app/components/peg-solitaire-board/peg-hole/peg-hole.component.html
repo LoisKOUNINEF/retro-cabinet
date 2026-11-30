@@ -1,0 +1,11 @@
+${nutinIf(hole.state === 'off', html`<span class="peg-solitaire__gap" aria-hidden="true"></span>`).nutinElse(() => html`
+  <button
+    type="button"
+    class="peg-solitaire__hole ${modifiers(hole)}"
+    data-index="${hole.index}"
+    data-focus-key="hole-${hole.index}"
+    data-event="click:_pick"
+    aria-label="${holeLabel(hole)}"
+    aria-pressed="${hole.selected ? 'true' : 'false'}"
+    ${hole.disabled ? 'disabled' : ''}
+  ></button>`)}

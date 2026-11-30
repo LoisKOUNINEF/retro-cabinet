@@ -1,0 +1,112 @@
+.peg-solitaire {
+  // Square cells filling the stage, above the Undo button.
+  --cell: min(
+    calc(var(--stage-width, 100vw) / 7),
+    calc((var(--stage-height, 100vh) - 3.5rem) / 7),
+    3.4rem
+  );
+  display: grid;
+  justify-items: center;
+  gap: 0.8rem;
+}
+
+.peg-solitaire__board {
+  display: grid;
+  grid-template-columns: repeat(7, var(--cell));
+  grid-template-rows: repeat(7, var(--cell));
+}
+
+// The catalog's wrappers step aside: the holes are the grid's items.
+.peg-solitaire__board > *,
+.peg-solitaire__slot {
+  display: contents;
+}
+
+.peg-solitaire__hole {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 8%;
+  padding: 0;
+  border: 3px solid var(--border);
+  border-radius: 50%;
+  background: #000;
+  cursor: pointer;
+  touch-action: manipulation;
+
+  &:disabled {
+    cursor: default;
+  }
+
+  // The peg: a ball filling the hole.
+  &--peg::after {
+    content: '';
+    width: 78%;
+    height: 78%;
+    border-radius: 50%;
+    background: var(--text-secondary);
+    box-shadow: inset -3px -3px 0 rgba(0, 0, 0, 0.35);
+  }
+
+  &--peg:not(:disabled)::after {
+    background: var(--text);
+  }
+
+  &--peg:not(:disabled):hover {
+    border-color: var(--text-secondary);
+  }
+
+  &--selected {
+    border-color: var(--primary);
+
+    &::after,
+    &:not(:disabled)::after {
+      background: var(--primary);
+    }
+  }
+
+  // Where the picked peg can land.
+  &--target {
+    border-color: var(--primary);
+    border-style: dashed;
+
+    &:hover {
+      background: color-mix(in srgb, var(--primary) 25%, #000);
+    }
+  }
+
+  // The hole the last peg has to end in.
+  &--centre {
+    box-shadow: 0 0 0 2px var(--secondary);
+  }
+
+  &--cursor {
+    outline: 3px solid var(--secondary);
+    outline-offset: 2px;
+  }
+}
+
+.peg-solitaire__undo {
+  padding: 0.5rem 1rem;
+  border: 3px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-elevated);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+
+  &:not(:disabled):hover {
+    border-color: var(--text-secondary);
+  }
+}
+
+.peg-solitaire__key {
+  margin-left: 0.3rem;
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+}

@@ -133,4 +133,49 @@ describe('BonusGameView (Alien Smash)', () => {
     speed.dispatchEvent(new window.Event('change', { bubbles: true }));
     expect($$('.score-table li').length).toBe(1);
   });
+  it('saves the round on each pause, and brings it back paused on the next visit', () => {
+    open();
+    press('Space');
+    advanceTimersByTime(2000);
+    expect(PersistenceService.getInstance().savedGame('alien-smash', 7)).toBe(null);
+    smash(upHoles()[0]);
+    const score = stat('score');
+    expect(score).not.toBe('0');
+
+    press('Space');
+    expect(PersistenceService.getInstance().savedGame('alien-smash', 7)).toBeTruthy();
+
+    view.onExit();
+    view.destroy();
+    open();
+    expect(status()).toBe('Paused - press Space to resume');
+    expect(toggle().textContent).toBe('▶ Resume');
+    expect(stat('score')).toBe(score);
+    expect(stat('time')).toBe('13');
+  });
+
+  it('saves when the page is left, and drops the save at the end of the round', () => {
+    open();
+    press('Space');
+    advanceTimersByTime(1000);
+    window.dispatchEvent(new window.Event('blur'));
+    expect(PersistenceService.getInstance().savedGame('alien-smash', 7)).toBeTruthy();
+
+    press('Space');
+    advanceTimersByTime(15000);
+    expect(status()).toContain("Time's up!");
+    expect(PersistenceService.getInstance().savedGame('alien-smash', 7)).toBe(null);
+  });
+
+  it('has play/pause in the header, and pauses when the HUD drawer opens', () => {
+    open();
+    expect($('.game__toolbar .play-toggle')).toBeTruthy();
+    press('Space');
+
+    $('.game__hud-toggle').click();
+    expect($('#game-hud').open).toBe(true);
+    expect($('.game__header-new')).toBeFalsy();
+    expect(status()).toBe('Paused - press Space to resume');
+    expect(PersistenceService.getInstance().savedGame('alien-smash', 7)).toBeTruthy();
+  });
 });

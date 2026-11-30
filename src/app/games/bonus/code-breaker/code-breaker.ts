@@ -1,7 +1,7 @@
 import { CodeBreakerBoardComponent, type CodeBreakerBoardConfig } from '../../../components/code-breaker-board/code-breaker-board.component.js';
 import type { Stat } from '../../../components/stats/stat/stat.component.js';
 import type { TallyResult } from '../../../services/persistence/persistence.service.js';
-import { choiceOf, pick, shuffle, type GameOption, type Random, type Settings, type KeyHint } from '../../game.js';
+import { applyFields, pickFields, choiceOf, pick, shuffle, type GameOption, type Random, type Settings, type KeyHint, type Snapshot } from '../../game.js';
 import { clickHint, type BonusGame, type BonusGameDefinition } from '../bonus-game.js';
 import { EMPTY, PEGS } from './pegs.js';
 
@@ -76,6 +76,9 @@ export interface CodeBreakerOptions {
   tries: number;
   random: Random;
 }
+
+// Saved after each move: the secret code too, or the guesses' feedback would no longer fit it.
+const SAVED_FIELDS = ['code', 'guesses', 'current', 'cursor', '_incomplete'];
 
 // A round of Code Breaker: crack the AI's secret code within the tries, each guess being told how
 // many of its pegs are the right colour in the right place, and how many the right colour elsewhere.
@@ -156,6 +159,19 @@ export class CodeBreaker implements BonusGame {
   canPlace(peg: number): boolean {
     if (this.isOver || !this.palette.includes(peg)) return false;
     return this.ruleSet.repeats || this.current.every((placed, i) => placed !== peg || i === this.cursor);
+  }
+
+  // Nothing but the player's moves.
+  readonly awaitsPlayer = true;
+
+  snapshot(): Snapshot {
+    return pickFields(this, SAVED_FIELDS);
+  }
+
+  restore(snapshot: Snapshot): void {
+    const { pegs } = this.ruleSet;
+    applyFields(this, snapshot, SAVED_FIELDS);
+    if (this.code.length !== pegs || this.current.length !== pegs) throw new Error("Saved code doesn't fit the rules.");
   }
 
   nextTickIn(): number | null {

@@ -2,9 +2,10 @@ import { describeKeys, keyLabel, resetKeyLabels } from '#root/dist/src/app/compo
 import { GAMES } from '#root/dist/src/app/games/registry.js';
 import { BONUS_GAMES } from '#root/dist/src/app/games/bonus/registry.js';
 
-// What Manaspace draws (printable ASCII), and the arrows, which it lacks, so the browser takes them
-// from the next font. It has blank glyphs for others (– — · • × é…): those would show as gaps.
-const DRAWN = /^[ -~←→↑↓]*$/;
+// What the body font (Overpass Mono) draws: printable ASCII, … – — · • × and the Latin-1 letters
+// (À to ÿ), checked against its character map. Plus ← and →, which it lacks: the browser takes
+// them from another font, as it does for any missing character. Anything else may be missing too.
+const DRAWN = /^[ -~…–—·•×À-ÖØ-öø-ÿ←→↑↓]*$/;
 
 // Each game with its default options, then with each choice of each option in turn.
 const everySettings = (options = []) => [{}, ...options.flatMap(({ key, choices }) => choices.map(({ value }) => ({ [key]: value })))];

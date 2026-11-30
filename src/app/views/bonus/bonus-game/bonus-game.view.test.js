@@ -37,6 +37,29 @@ const nearWin = {
   },
 };
 
+const storage = () => PersistenceService.getInstance();
+// The saved round, if any (the bonus games' saves start at the cabinet's SAVE_VERSION).
+const saved = () => storage().savedGame('wari', 7);
+
+// Phone width (jsdom has no matchMedia): matches the view's mobile query until resize(false).
+const stubPhone = () => {
+  const listeners = [];
+  const phone = {
+    mobile: true,
+    resize(mobile) {
+      phone.mobile = mobile;
+      listeners.forEach((listener) => listener({ matches: mobile }));
+    },
+    restore: () => delete window.matchMedia,
+  };
+  window.matchMedia = (query) => ({
+    matches: query === '(max-width: 768px)' && phone.mobile,
+    addEventListener: (type, listener) => listeners.push(listener),
+    removeEventListener: (type, listener) => listeners.splice(listeners.indexOf(listener), 1),
+  });
+  return phone;
+};
+
 // The view as every bonus game uses it, played here with Wari.
 describe('BonusGameView', () => {
   let view;
@@ -172,7 +195,7 @@ describe('BonusGameView', () => {
   it('has a games menu: the bonus hub, each bonus game (this one current) and Random', () => {
     open();
     expect($('.game__back').textContent).toBe('Games');
-    expect(menuItems().map((el) => el.textContent)).toEqual(['All bonus games', 'Match Four', 'Dots and Boxes', 'Wari', 'Minefield', 'Code Breaker', 'Matching Pairs', 'Naval Battle', 'Alien Smash', 'Shut the Box', 'Random']);
+    expect(menuItems().map((el) => el.textContent)).toEqual(['All bonus games', 'Match Four', 'Dots and Boxes', 'Wari', 'Minefield', 'Peg Solitaire', 'Code Breaker', 'Naval Battle', 'Alien Smash', 'Matching Pairs', 'Random']);
     expect(item('Wari').getAttribute('aria-current')).toBe('page');
 
     // No way back to the main cabinet's games from here.
@@ -210,5 +233,141 @@ describe('BonusGameView', () => {
     localStorage.clear();
     open();
     expect(PersistenceService.getInstance().reward().achievement).toBe('explorer');
+  });
+  it('saves the round once the AI has answered, not while it plays, and brings it back on the next visit', () => {
+    open();
+    pit(0).click();
+    expect(saved()).toBe(null);
+    advanceTimersByTime(4 * SOW_MS);
+    expect(status()).toBe('Thinking…');
+    expect(saved()).toBe(null);
+
+    advanceTimersByTime(AI_DELAY_MS + 8 * SOW_MS);
+    expect(status()).toBe('Your turn: pick a pit.');
+    expect(saved()).toBeTruthy();
+    const board = seeds();
+
+    view.onExit();
+    view.destroy();
+    open();
+    expect(seeds()).toEqual(board);
+    expect(status()).toBe('Your turn: pick a pit.');
+  });
+
+  it('comes back from before the last move when left while the AI plays', () => {
+    open();
+    pit(0).click();
+    advanceTimersByTime(AI_DELAY_MS + 8 * SOW_MS);
+    const board = seeds();
+    pit(1).click();
+    advanceTimersByTime(4 * SOW_MS);
+
+    view.onExit();
+    view.destroy();
+    open();
+    expect(seeds()).toEqual(board);
+  });
+
+  it('saves on each move of the player that leaves the round waiting for them', () => {
+    open();
+    press('ArrowRight');
+    expect(saved().state.cursor).toBe(1);
+  });
+
+  it('drops the save on New round, an option change, and the end of the round', () => {
+    open();
+    press('ArrowRight');
+    expect(saved()).toBeTruthy();
+    $('.game__toggle').click();
+    expect(saved()).toBe(null);
+
+    press('ArrowRight');
+    const select = $('select[data-option="difficulty"]');
+    select.value = 'hard';
+    select.dispatchEvent(new window.Event('change', { bubbles: true }));
+    expect(saved()).toBe(null);
+
+    view.onExit();
+    view.destroy();
+    open(nearWin);
+    press('ArrowRight');
+    expect(saved()).toBeTruthy();
+    pit(5).click();
+    advanceTimersByTime(SOW_MS + CAPTURE_MS);
+    expect(status()).toContain('You win');
+    expect(saved()).toBe(null);
+  });
+
+  it('starts over on a corrupt save, or one whose options are outdated', () => {
+    storage().saveGame('wari', { version: 7, settings: {}, state: { nope: true }, savedAt: '' });
+    open();
+    expect(seeds()).toEqual(FRESH);
+    expect(saved()).toBe(null);
+    view.onExit();
+    view.destroy();
+
+    open();
+    press('ArrowRight');
+    storage().saveGame('wari', { ...saved(), settings: { ...saved().settings, difficulty: 'impossible' } });
+    view.onExit();
+    view.destroy();
+    open();
+    expect(saved()).toBe(null);
+    // A new round: the cursor is back on the first pit.
+    expect(pit(0).classList.contains('wari__pit--cursor')).toBe(true);
+    expect(pit(1).classList.contains('wari__pit--cursor')).toBe(false);
+  });
+
+  it('moves the panel into the HUD drawer on phones, with New in the header', () => {
+    const phone = stubPhone();
+    open();
+
+    expect($('a11y-drawer#game-hud > .game__panel .game__toggle').textContent).toBe('New round');
+    expect($('.game__layout .game__panel')).toBeFalsy();
+    // A turn-based game has New where the realtime ones have play/pause.
+    expect($('.game__toolbar .play-toggle')).toBeFalsy();
+    expect($('.game__toolbar .game__header-new').textContent).toBe('New');
+
+    $('.game__hud-toggle').click();
+    expect($('#game-hud').open).toBe(true);
+    expect($('.game__hud-toggle').getAttribute('aria-label')).toBe('Game menu');
+    phone.restore();
+  });
+
+  it('puts the panel back beside the board when the screen gets wider', () => {
+    const phone = stubPhone();
+    open();
+
+    phone.resize(false);
+    expect($('.game__stage + .game__panel')).toBeTruthy();
+    expect($('#game-hud .game__panel')).toBeFalsy();
+    phone.resize(true);
+    expect($('#game-hud > .game__panel')).toBeTruthy();
+    phone.restore();
+  });
+
+  it("starts a new round with the header's New, dropping the save", () => {
+    open();
+    pit(0).click();
+    advanceTimersByTime(AI_DELAY_MS + 8 * SOW_MS);
+    expect(saved()).toBeTruthy();
+
+    $('.game__header-new').click();
+    expect(seeds()).toEqual(FRESH);
+    expect(status()).toBe('Your turn: pick a pit.');
+    expect(saved()).toBe(null);
+  });
+
+  it('removes the HUD drawer with the view, and keeps the panel in place on desktop', () => {
+    const phone = stubPhone();
+    open();
+    view.onExit();
+    view.destroy();
+    phone.restore();
+
+    expect($('a11y-drawer')).toBeFalsy();
+    open();
+    expect($('.game__layout > .game__panel')).toBeTruthy();
+    expect($('a11y-drawer')).toBeFalsy();
   });
 });

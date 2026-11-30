@@ -1,6 +1,6 @@
 import { TicTacToeBoardComponent, type TicTacToeBoardConfig } from '../../../components/tictactoe-board/tictactoe-board.component.js';
 import type { TallyResult } from '../../../services/persistence/persistence.service.js';
-import { choiceOf, type Random, type Settings, ARROW_CODES, PICK_CODES, type KeyHint } from '../../game.js';
+import { applyFields, choiceOf, pickFields, type Random, type Settings, type Snapshot, ARROW_CODES, PICK_CODES, type KeyHint } from '../../game.js';
 import { clickHint, type BonusGame, type BonusGameDefinition } from '../bonus-game.js';
 import { AI_DELAY_MS } from '../turns.js';
 import { DIFFICULTY_OPTION, FIRST_OPTION, MARK_OPTION, TICTACTOE_OPTIONS, chooseMove, type Difficulty } from './ai.js';
@@ -15,6 +15,10 @@ export interface NoughtsCrossesOptions {
   aiFirst: boolean;
   random: Random;
 }
+
+// Saved while it's the player's turn: the TicTacToe's fields, and the round's own.
+const GAME_FIELDS = ['board', 'turn', 'result', 'winLine'];
+const SAVED_FIELDS = ['cursor'];
 
 // One round against the AI: the player's moves, the AI's (after AI_DELAY_MS), the keyboard cursor.
 export class NoughtsCrosses implements BonusGame {
@@ -62,6 +66,22 @@ export class NoughtsCrosses implements BonusGame {
     if (result === this.playerMark) return `I win!${again}`;
     if (result) return `Evil Me wins.${again}`;
     return this.locked ? 'Evil Me is thinking…' : `My turn (${this.playerMark}).`;
+  }
+
+  // The player's turn, with the AI's move done.
+  get awaitsPlayer(): boolean {
+    return !this.locked && this._aiWait === null;
+  }
+
+  snapshot(): Snapshot {
+    return { ...pickFields(this, SAVED_FIELDS), game: pickFields(this.game, GAME_FIELDS) };
+  }
+
+  restore(snapshot: Snapshot): void {
+    applyFields(this, snapshot, SAVED_FIELDS);
+    applyFields(this.game, snapshot['game'] as Snapshot, GAME_FIELDS);
+    // Saved on the player's turn; should it be the AI's, it plays again.
+    this._aiWait = this.locked && !this.isOver ? AI_DELAY_MS : null;
   }
 
   nextTickIn(): number | null {

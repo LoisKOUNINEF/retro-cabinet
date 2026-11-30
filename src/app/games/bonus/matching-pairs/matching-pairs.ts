@@ -1,7 +1,7 @@
 import { MatchingPairsBoardComponent, type MatchingPairsBoardConfig } from '../../../components/matching-pairs-board/matching-pairs-board.component.js';
 import type { Stat } from '../../../components/stats/stat/stat.component.js';
 import type { TallyResult } from '../../../services/persistence/persistence.service.js';
-import { choiceOf, shuffle, type GameOption, type Random, type Settings, ARROW_CODES, PICK_CODES, type KeyHint } from '../../game.js';
+import { applyFields, pickFields, choiceOf, shuffle, type GameOption, type Random, type Settings, ARROW_CODES, PICK_CODES, type KeyHint, type Snapshot } from '../../game.js';
 import { clickHint, type BonusGame, type BonusGameDefinition } from '../bonus-game.js';
 import { FACES } from './faces.js';
 
@@ -61,6 +61,9 @@ export interface MatchingPairsOptions {
   revealMs: number | null;
   random: Random;
 }
+
+// Saved after each pick, once no mismatched pair is about to turn back.
+const SAVED_FIELDS = ['cards', 'cursor', 'misses', 'pairsFound', '_turned'];
 
 // A round of Matching Pairs: turn two cards, keep them if they match, find every pair before
 // running out of tries.
@@ -124,6 +127,22 @@ export class MatchingPairs implements BonusGame {
     if (outcome === 'losses') return `Out of tries.${again}`;
     if (this.turningBack) return this.revealMs === null ? 'No match. Pick any card to turn them back.' : 'No match.';
     return this._turned.length === 1 ? 'Find its pair.' : 'Find the pairs.';
+  }
+
+  // No mismatched pair waiting to turn back on its own (one left up until the next pick counts).
+  get awaitsPlayer(): boolean {
+    return this._hideIn === null;
+  }
+
+  snapshot(): Snapshot {
+    return pickFields(this, SAVED_FIELDS);
+  }
+
+  restore(snapshot: Snapshot): void {
+    const cards = this.cards.length;
+    applyFields(this, snapshot, SAVED_FIELDS);
+    if (this.cards.length !== cards) throw new Error("Saved cards don't fit the deck.");
+    this._hideIn = this.turningBack ? this.revealMs : null;
   }
 
   nextTickIn(): number | null {

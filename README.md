@@ -21,11 +21,11 @@ One-time reward.
 - Dots & Boxes
 - Wari
 - Minefield
+- Peg Solitaire
 - Code Breaker
-- Matching Pairs
 - Naval Battle
 - Alien Smash
-- Shut the Box
+- Matching Pairs
 
 ## Quality of life
 

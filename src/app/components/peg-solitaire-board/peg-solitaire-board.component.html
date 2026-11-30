@@ -1,0 +1,11 @@
+<div class="peg-solitaire">
+  <div class="peg-solitaire__board" role="group" aria-label="Board" data-catalog="holes"></div>
+  ${nutinIf(config.canUndo !== null, () => html`
+    <button
+      type="button"
+      class="peg-solitaire__undo"
+      data-focus-key="undo"
+      data-event="click:_undo"
+      ${config.canUndo ? '' : 'disabled'}
+    >Undo <span class="peg-solitaire__key" aria-hidden="true">U</span></button>`)}
+</div>

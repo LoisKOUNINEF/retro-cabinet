@@ -1,7 +1,7 @@
 import { DotsAndBoxesBoardComponent, type DotsAndBoxesBoardConfig } from '../../../components/dots-and-boxes-board/dots-and-boxes-board.component.js';
 import type { Stat } from '../../../components/stats/stat/stat.component.js';
 import type { TallyResult } from '../../../services/persistence/persistence.service.js';
-import { choiceOf, type GameOption, type Random, type Settings, ARROW_CODES, PICK_CODES, type KeyHint } from '../../game.js';
+import { applyFields, choiceOf, pickFields, type GameOption, type Random, type Settings, type Snapshot, ARROW_CODES, PICK_CODES, type KeyHint } from '../../game.js';
 import { clickHint, type BonusGame, type BonusGameDefinition } from '../bonus-game.js';
 import { AI_DELAY_MS, DIFFICULTY_OPTION, FIRST_OPTION, type Difficulty } from '../turns.js';
 import { chooseLine } from './ai.js';
@@ -18,6 +18,10 @@ export const DOTS_AND_BOXES_OPTIONS: GameOption[] = [SIZE_OPTION, DIFFICULTY_OPT
 
 // Between two lines of the AI's when it took a box and plays again: quick, but each one seen.
 export const CHAIN_DELAY_MS = 220;
+
+// Saved while it's the player's turn: the round's fields, and the board's.
+const SAVED_FIELDS = ['turn', 'cursor', 'lastLine', '_lastClosed'];
+const BOARD_FIELDS = ['lines', 'boxes'];
 
 export interface DotsAndBoxesOptions {
   size: number;
@@ -89,6 +93,25 @@ export class DotsAndBoxes implements BonusGame {
         if (this.turn === 'ai') return this._lastClosed ? 'Your opponent took a box…' : 'Thinking…';
         return this._lastClosed && this.board.lines[this.lastLine!] === 'player' ? 'Box! Play again.' : 'Your turn.';
     }
+  }
+
+  // The player's turn, with the AI's lines drawn.
+  get awaitsPlayer(): boolean {
+    return !this.locked && this._aiWait === null;
+  }
+
+  snapshot(): Snapshot {
+    return { ...pickFields(this, SAVED_FIELDS), board: pickFields(this.board, BOARD_FIELDS) };
+  }
+
+  restore(snapshot: Snapshot): void {
+    const lines = this.board.lines.length;
+    const boxes = this.board.boxes.length;
+    applyFields(this, snapshot, SAVED_FIELDS);
+    applyFields(this.board, snapshot['board'] as Snapshot, BOARD_FIELDS);
+    if (this.board.lines.length !== lines || this.board.boxes.length !== boxes) throw new Error("Saved board doesn't fit the size.");
+    // Saved on the player's turn; should it be the AI's, it plays again.
+    this._aiWait = this.locked && !this.isOver ? AI_DELAY_MS : null;
   }
 
   nextTickIn(): number | null {

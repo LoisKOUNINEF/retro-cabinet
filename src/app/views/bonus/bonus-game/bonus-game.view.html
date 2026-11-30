@@ -1,7 +1,11 @@
-<div class="game bonus-game bonus-game--${id}">
+<div class="game game--hud-drawer bonus-game bonus-game--${id}">
   <header class="game__header">
     <button type="button" class="game__back" id="game-menu-button">Games</button>
     <h1 class="game__title">${title}</h1>
+    <div class="game__toolbar">
+      ${nutinIf(realtime, html`<div data-component="play-toggle"></div>`).nutinElse(html`<button type="button" class="game__header-new" aria-label="New round" data-event="click:_newRound">New</button>`)}
+      <button type="button" class="game__hud-toggle" aria-haspopup="dialog" aria-controls="game-hud" aria-label="Game menu" data-event="click:_openHud">⚙</button>
+    </div>
   </header>
   <div class="game__layout">
     <div class="game__stage"><div data-component="board"></div></div>

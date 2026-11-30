@@ -1,7 +1,7 @@
 import { ShutTheBoxBoardComponent, type ShutTheBoxBoardConfig } from '../../../components/shut-the-box-board/shut-the-box-board.component.js';
 import type { Stat } from '../../../components/stats/stat/stat.component.js';
 import type { TallyResult } from '../../../services/persistence/persistence.service.js';
-import { choiceOf, isOn, onOff, type GameOption, type Random, type Settings, PICK_CODES, type KeyHint } from '../../game.js';
+import { applyFields, pickFields, choiceOf, isOn, onOff, type GameOption, type Random, type Settings, PICK_CODES, type KeyHint, type Snapshot } from '../../game.js';
 import { clickHint, type BonusGame, type ClickHints, type BonusGameDefinition } from '../bonus-game.js';
 import { AI_DELAY_MS } from '../turns.js';
 import { canComplete, combinations, matchChance, rollDie } from './dice.js';
@@ -57,6 +57,9 @@ export function aiChoice(open: readonly number[], total: number): number[] | nul
 // again until no open tiles add up to the roll. The tiles left open are the score, lower being
 // better; shutting them all wins at once. Solo, a round is won only by shutting the box; against
 // the AI, it then plays its own turn on its own box, and the lower score wins.
+// Saved on the player's turn (the AI plays its whole turn after the player's, to the round's end).
+const SAVED_FIELDS = ['shut', 'turn', 'phase', 'dice', 'selected', 'cursor'];
+
 export class ShutTheBox implements BonusGame {
   // One die only with its option.
   get clickHints(): ClickHints {
@@ -183,6 +186,22 @@ export class ShutTheBox implements BonusGame {
     if (ai === 0) return 'Your opponent shut the box.';
     const verdict = player < ai ? 'You win!' : player > ai ? 'Your opponent wins.' : 'A draw.';
     return `You score ${player}, your opponent ${ai}. ${verdict}`;
+  }
+
+  // The player's turn, the dice landed.
+  get awaitsPlayer(): boolean {
+    return this.turn === 'player' && (this.phase === 'roll' || this.phase === 'pick');
+  }
+
+  snapshot(): Snapshot {
+    return pickFields(this, SAVED_FIELDS);
+  }
+
+  restore(snapshot: Snapshot): void {
+    applyFields(this, snapshot, SAVED_FIELDS);
+    if (this.shut.player.length !== this.tiles || this.shut.ai.length !== this.tiles) throw new Error("Saved tiles don't fit the box.");
+    // Saved on the player's turn; should the AI be playing (or dice rolling), it goes on.
+    this._wait = AI_DELAY_MS;
   }
 
   nextTickIn(): number | null {
