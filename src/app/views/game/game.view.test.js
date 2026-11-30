@@ -746,6 +746,54 @@ describe('GameView', () => {
     getContext.restore();
   });
 
+  it('mouse: jumps through Space Rocks hyperspace on a wheel click, with no autoscroll, or a scroll', () => {
+    const anyContext = new Proxy({}, { get: (target, key) => target[key] ?? (() => {}) });
+    const getContext = spyOn(window.HTMLCanvasElement.prototype, 'getContext').andReturn(anyContext);
+    const game = new SpaceRocks({ random: () => 0.25, hyperspace: true });
+    view = new GameView(definitionOf(game));
+    view.render();
+    view.onEnter();
+    press('Space');
+    const hyperspace = spyOn(game, 'hyperspace');
+
+    const middle = new window.PointerEvent('pointerdown', { button: 1, pointerType: 'mouse', bubbles: true, cancelable: true });
+    $('canvas.game-canvas').dispatchEvent(middle);
+    expect(middle.defaultPrevented).toBeTruthy();
+    expect(hyperspace.callCount).toBe(1);
+
+    const wheel = new window.WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true });
+    $('canvas.game-canvas').dispatchEvent(wheel);
+    expect(wheel.defaultPrevented).toBeTruthy();
+    expect(hyperspace.callCount).toBe(2);
+    getContext.restore();
+  });
+
+  it('mouse: takes a second button pressed and let go while the first is held', () => {
+    const anyContext = new Proxy({}, { get: (target, key) => target[key] ?? (() => {}) });
+    const getContext = spyOn(window.HTMLCanvasElement.prototype, 'getContext').andReturn(anyContext);
+    const game = new SpaceRocks({ random: () => 0 });
+    view = new GameView(definitionOf(game));
+    view.render();
+    view.onEnter();
+    press('Space');
+    const pointer = (type, button, buttons) => $('canvas.game-canvas').dispatchEvent(
+      new window.PointerEvent(type, { button, buttons, pointerType: 'mouse', bubbles: true, cancelable: true }));
+
+    // Right held, then left pressed: browsers send that second press as a move.
+    pointer('pointerdown', 2, 2);
+    pointer('pointermove', 0, 3);
+    expect(game.thrusting).toBeTruthy();
+    expect(game.bullets.length).toBe(1);
+
+    // A plain move (button -1) changes nothing; letting go of right comes as a move too.
+    pointer('pointermove', -1, 3);
+    pointer('pointermove', 2, 1);
+    expect(game.thrusting).toBeFalsy();
+    expect(game.bullets.length).toBe(1);
+    pointer('pointerup', 0, 0);
+    getContext.restore();
+  });
+
   it('updates the key hints when turning auto-fire on', async () => {
     const getContext = spyOn(window.HTMLCanvasElement.prototype, 'getContext').andReturn(fakeCanvasContext());
     view = new GameView(alienAttackGame);
@@ -989,14 +1037,14 @@ describe('GameView', () => {
     view.onExit();
     view.destroy();
 
-    // Space Rocks draws paths: a context taking any call.
+    // Frog Crossing, which has no mouse controls, draws paths: a context taking any call.
     const anyContext = new Proxy({}, { get: () => () => {} });
     const getContext = spyOn(window.HTMLCanvasElement.prototype, 'getContext').andReturn(anyContext);
-    view = new GameView(spaceRocksGame);
+    view = new GameView(frogCrossingGame);
     view.render();
-    const rocksMenu = new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true });
-    $('canvas.game-canvas').dispatchEvent(rocksMenu);
-    expect(rocksMenu.defaultPrevented).toBeFalsy();
+    const frogMenu = new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    $('canvas.game-canvas').dispatchEvent(frogMenu);
+    expect(frogMenu.defaultPrevented).toBeFalsy();
     getContext.restore();
   });
 

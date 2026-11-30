@@ -27,5 +27,5 @@ export const FACES: readonly Face[] = [
   { name: 'Naval Battle', sprite: NAVAL_BATTLE_ICON },
   { name: 'Trophy cup', sprite: CUP_ICON },
   { name: 'Arcade cabinet', sprite: CABINET_ICON },
-  { name: 'Question mark', sprite: ICONS['random'] },
+  { name: 'Question mark', sprite: ICONS.random },
 ];

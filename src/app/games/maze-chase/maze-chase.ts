@@ -296,6 +296,7 @@ export class MazeChase implements GridGame {
   // - stopped against a wall, the runner turns on the spot, from the way it is drawn facing,
   //   so a turn into another wall shows, and the next click turns from there.
   handleMouseDown(button: MouseButton): void {
+    if (button === 'middle') return;
     if (this.waiting) return this.handleKey(button === 'left' ? 'ArrowLeft' : 'ArrowRight');
     const clockwise = button === 'right';
     if (this.canGo(this.runner.direction)) {

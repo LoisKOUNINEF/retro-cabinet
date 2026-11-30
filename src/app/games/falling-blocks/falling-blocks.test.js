@@ -362,6 +362,14 @@ describe('Falling Blocks', () => {
     expect(game.piece.y).toBe(1);
   });
 
+  it('mouse: ignores a wheel click', () => {
+    const game = new FallingBlocks({ random: alwaysI });
+    const shape = game.piece.shape;
+    game.handleMouseDown('middle');
+    expect(game.piece.y).toBe(0);
+    expect(game.piece.shape).toBe(shape);
+  });
+
   it('mouse: does nothing while lines flash or the curtain falls', () => {
     const game = new FallingBlocks({ random: alwaysI });
     const shape = game.piece.shape;

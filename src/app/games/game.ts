@@ -63,7 +63,7 @@ export type KeyHint = { action: string; codes: string[] } | { action: string; ke
 export const ARROW_CODES = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
 export const PICK_CODES = ['Enter', 'Space'];
 
-export type MouseButton = 'left' | 'right';
+export type MouseButton = 'left' | 'middle' | 'right';
 // A wheel step: 'up' is the finger pushing the wheel away.
 export type MouseWheel = 'up' | 'down';
 

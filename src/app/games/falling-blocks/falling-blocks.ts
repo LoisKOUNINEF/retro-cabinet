@@ -160,6 +160,7 @@ export class FallingBlocks implements GridGame {
 
   // Left click rotates clockwise, as ↑ does; right click drops a row, as ↓ does.
   handleMouseDown(button: MouseButton): void {
+    if (button === 'middle') return;
     this.handleKey(button === 'left' ? 'ArrowUp' : 'ArrowDown');
   }
 

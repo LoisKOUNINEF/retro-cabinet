@@ -1,7 +1,7 @@
 import {
   applyFields, autoFireOption, cryptoRandom, isFireKey, isOn, FIRE_KEYS, levelFrom, levelOption, livesFrom, livesOption, onOff,
   pick, pickFields, rotate, withSpeed, wrap,
-  type CanvasGame, type GameDefinition, type KeyHint, type Random, type Snapshot, type TouchLayout,
+  type CanvasGame, type GameDefinition, type KeyHint, type MouseButton, type Random, type Snapshot, type TouchLayout,
 } from '../game.js';
 import { drawSpaceRocks } from './space-rocks.draw.js';
 import {
@@ -90,6 +90,7 @@ export class SpaceRocks implements CanvasGame {
   readonly height = HEIGHT;
   readonly touch: TouchLayout;
   readonly keyHints: KeyHint[];
+  readonly mouseHint: string;
 
   score = 0;
   // The wave.
@@ -108,6 +109,8 @@ export class SpaceRocks implements CanvasGame {
   private _nextWaveMs: number | null = null;
   private _saucerMs = 0;
   private _hyperspaceMs = 0;
+  // Where the mouse wants the ship to point, until an arrow takes over or the game pauses.
+  private _mouseAim: { x: number; y: number } | null = null;
   private _nextExtraLife = EXTRA_LIFE_EVERY;
   private readonly random: Random;
 
@@ -125,6 +128,8 @@ export class SpaceRocks implements CanvasGame {
       { action: options.autoFire ? 'Hold fire' : 'Fire', codes: FIRE_KEYS },
       ...(options.hyperspace ? [{ action: 'Hyperspace', codes: ['ArrowDown'] }] : []),
     ];
+    this.mouseHint = `Mouse: aim, ${options.autoFire ? 'hold the button to hold fire' : 'click to fire'}, right button to thrust`
+      + (options.hyperspace ? ', wheel to jump' : '');
     this.reset();
   }
 
@@ -191,6 +196,30 @@ export class SpaceRocks implements CanvasGame {
 
   releaseKeys(): void {
     this._held = { left: false, right: false, thrust: false, fire: false };
+    this._mouseAim = null;
+  }
+
+  // The ship turns towards the mouse at its keyboard speed, so the mouse aims better but turns no faster.
+  handleMouseMove(x: number, y: number): void {
+    this._mouseAim = { x, y };
+  }
+
+  // Left fires (and keeps firing while held), as Space does; right thrusts while held, as ↑ does;
+  // a wheel click jumps to hyperspace, as ↓ does.
+  handleMouseDown(button: MouseButton): void {
+    if (button === 'left') this.handleKey(FIRE_KEYS[0]!);
+    if (button === 'right') this.handleKey('ArrowUp');
+    if (button === 'middle') this.hyperspace();
+  }
+
+  handleMouseUp(button: MouseButton): void {
+    if (button === 'left') this.handleKeyUp(FIRE_KEYS[0]!);
+    if (button === 'right') this.handleKeyUp('ArrowUp');
+  }
+
+  // Scrolling either way jumps to hyperspace (its cooldown keeps one gesture to one jump).
+  handleMouseWheel(): void {
+    this.hyperspace();
   }
 
   draw(ctx: CanvasRenderingContext2D): void {
@@ -205,7 +234,10 @@ export class SpaceRocks implements CanvasGame {
 
   private steerShip(seconds: number): void {
     const ship = this.ship;
-    ship.angle += (Number(this._held.right) - Number(this._held.left)) * TURN_SPEED * seconds;
+    const turn = Number(this._held.right) - Number(this._held.left);
+    // A held arrow wins over the mouse, and drops its aim: letting go doesn't swing the ship back.
+    if (turn !== 0) this._mouseAim = null;
+    ship.angle += turn !== 0 ? turn * TURN_SPEED * seconds : this.turnToAim(TURN_SPEED * seconds);
     if (this._held.thrust) {
       ship.vx += Math.sin(ship.angle) * THRUST * seconds;
       ship.vy -= Math.cos(ship.angle) * THRUST * seconds;
@@ -213,6 +245,17 @@ export class SpaceRocks implements CanvasGame {
     const drag = DRAG_PER_SECOND ** seconds;
     Object.assign(ship, withSpeed(ship, Math.min(Math.hypot(ship.vx, ship.vy) * drag, MAX_SPEED)));
     this.move(ship, seconds);
+  }
+
+  // The turn towards the mouse, at most maxTurn, the short way round. The aim is where the
+  // pointer is on screen, not across a wrapped edge; none while it is on the ship.
+  private turnToAim(maxTurn: number): number {
+    if (!this._mouseAim) return 0;
+    const dx = this._mouseAim.x - this.ship.x;
+    const dy = this._mouseAim.y - this.ship.y;
+    if (Math.hypot(dx, dy) < SHIP_RADIUS) return 0;
+    const gap = wrap(Math.atan2(dx, -dy) - this.ship.angle + Math.PI, Math.PI * 2) - Math.PI;
+    return Math.sign(gap) * Math.min(Math.abs(gap), maxTurn);
   }
 
   private fire(): void {

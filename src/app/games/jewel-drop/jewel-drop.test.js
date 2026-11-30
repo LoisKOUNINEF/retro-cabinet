@@ -326,6 +326,12 @@ describe('Jewel Drop', () => {
     expect(game.piece.jewels).toEqual(['yellow', 'red', 'orange']);
   });
 
+  it('mouse: ignores a wheel click', () => {
+    const game = newGame();
+    game.handleMouseDown('middle');
+    expect(game.piece).toEqual({ jewels: ['red', 'orange', 'yellow'], x: 2, y: -2 });
+  });
+
   it('mouse: does nothing while jewels flash or the pile shatters', () => {
     const game = newGame();
 

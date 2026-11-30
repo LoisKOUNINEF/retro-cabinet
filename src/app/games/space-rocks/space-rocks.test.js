@@ -262,6 +262,87 @@ describe('Space Rocks', () => {
     expect(warping.keyHints.map((h) => h.action)).toContain('Hyperspace');
   });
 
+  it('mouse: turns the ship towards the pointer at its keyboard speed, and stops on it', () => {
+    const game = quietField(newGame());
+    game.handleMouseMove(260, 120);
+
+    game.tick(100);
+    expect(near(game.ship.angle, 0.45)).toBeTruthy();
+    game.tick(1000);
+    expect(near(game.ship.angle, Math.PI / 2)).toBeTruthy();
+    game.tick(1000);
+    expect(near(game.ship.angle, Math.PI / 2)).toBeTruthy();
+  });
+
+  it('mouse: turns the short way round, and not at all with the pointer on the ship', () => {
+    const game = quietField(newGame());
+    // Nearly straight down: from 3 rad, +0.15 rad across ±π, not −6.1 rad.
+    game.ship.angle = 3;
+    game.handleMouseMove(159, 220);
+    game.tick(100);
+    expect(near(game.ship.angle, 2 * Math.PI + Math.atan2(-1, -100))).toBeTruthy();
+
+    game.handleMouseMove(game.ship.x + 2, game.ship.y);
+    const angle = game.ship.angle;
+    game.tick(100);
+    expect(game.ship.angle).toBe(angle);
+  });
+
+  it('mouse: an arrow wins over the pointer and drops its aim, and so does a pause', () => {
+    const game = quietField(newGame());
+    game.handleMouseMove(260, 120);
+    game.handleKey('ArrowLeft');
+    game.tick(100);
+    expect(near(game.ship.angle, -0.45)).toBeTruthy();
+    game.handleKeyUp('ArrowLeft');
+    game.tick(1000);
+    expect(near(game.ship.angle, -0.45)).toBeTruthy();
+
+    game.handleMouseMove(260, 120);
+    game.releaseKeys();
+    game.tick(1000);
+    expect(near(game.ship.angle, -0.45)).toBeTruthy();
+  });
+
+  it('mouse: fires on the left button, keeps firing while held, and thrusts on the right one', () => {
+    const game = quietField(newGame());
+
+    game.handleMouseDown('left');
+    expect(game.bullets.length).toBe(1);
+    game.tick(250);
+    expect(game.bullets.length).toBe(2);
+    game.handleMouseUp('left');
+    game.tick(500);
+    expect(game.bullets.length).toBe(2);
+
+    game.handleMouseDown('right');
+    expect(game.thrusting).toBeTruthy();
+    game.handleMouseUp('right');
+    expect(game.thrusting).toBeFalsy();
+  });
+
+  it('mouse: jumps through hyperspace on a wheel click or scroll, only with the option on', () => {
+    const warping = quietField(newGame({ hyperspace: true }));
+    warping.random = () => 0.25;
+    warping.handleMouseDown('middle');
+    expect(warping.ship).toEqual({ x: 80, y: 60, vx: 0, vy: 0, angle: 0 });
+    warping.tick(1000);
+    warping.ship.x = 10;
+    warping.handleMouseWheel('down');
+    expect(warping.ship.x).toBe(80);
+
+    const game = quietField(newGame());
+    game.handleMouseDown('middle');
+    game.handleMouseWheel('up');
+    expect(game.ship).toEqual({ x: 160, y: 120, vx: 0, vy: 0, angle: 0 });
+  });
+
+  it('mouse: adapts its hint to auto-fire and hyperspace', () => {
+    expect(newGame().mouseHint).toBe('Mouse: aim, click to fire, right button to thrust');
+    expect(newGame({ autoFire: true, hyperspace: true }).mouseHint)
+      .toBe('Mouse: aim, hold the button to hold fire, right button to thrust, wheel to jump');
+  });
+
   it('saves and restores its exact state, rock shapes and timers included', () => {
     const options = { saucers: true, hyperspace: true };
     const game = newGame(options);

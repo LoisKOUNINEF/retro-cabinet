@@ -14,12 +14,15 @@ export interface MouseHandlers {
 // Safari only: true when the system flips the wheel (macOS natural scrolling).
 type SafariWheelEvent = WheelEvent & { webkitDirectionInvertedFromDevice?: boolean };
 
-const BUTTONS: Record<number, MouseButton | undefined> = { 0: 'left', 2: 'right' };
+const BUTTONS: Record<number, MouseButton | undefined> = { 0: 'left', 1: 'middle', 2: 'right' };
+// Each button's bit in PointerEvent.buttons (the buttons held after the event).
+const BUTTON_BITS: Record<MouseButton, number> = { left: 1, right: 2, middle: 4 };
 
 // Mouse controls on a board element: moves and presses, converted from client coordinates
 // to board units. A press is captured, so its release counts even off the board (and the
 // mouse is followed there, at a position past the edge). Touch and pen are left out, so a tap on the board still does nothing.
-// The context menu is suppressed, so right click can play. A vertical wheel step goes to
+// The context menu is suppressed, so right click can play, and a press's default (text
+// selection, a middle click's autoscroll or paste) is cancelled. A vertical wheel step goes to
 // the board as the physical direction where the browser tells it (Safari un-flips natural
 // scrolling; other browsers report the scroll direction); a used one doesn't scroll the page,
 // and ctrl+wheel (zoom, a trackpad pinch) is left to the browser. Each listener is added to a
@@ -47,6 +50,13 @@ export function listenMouse(
     if (pointer.pointerType !== 'mouse') return;
     const { x, y } = toBoard(pointer);
     handlers.move(x, y);
+    // A press or release while another button is held comes as a move (a "chorded" press:
+    // pointerdown/pointerup only mark the first press and the last release), with the
+    // changed button in `button` and the ones still held in `buttons`.
+    const button = BUTTONS[pointer.button];
+    if (!button) return;
+    if (pointer.buttons & BUTTON_BITS[button]) handlers.down(button, x, y);
+    else handlers.up(button);
   });
   on('pointerdown', (event) => {
     const pointer = event as PointerEvent;

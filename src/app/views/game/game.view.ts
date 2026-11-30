@@ -74,7 +74,7 @@ export class GameView extends View {
       this.stopMouseRepeat();
       if (this._fireHeld.delete(MOUSE_FIRE)) return this.resumeFire();
       if (!this._loop.isRunning) return;
-      const released: MouseButton[] = button ? [button] : ['left', 'right'];
+      const released: MouseButton[] = button ? [button] : ['left', 'middle', 'right'];
       released.forEach((b) => this._game.handleMouseUp?.(b));
     },
     wheel: (direction) => {

@@ -157,6 +157,7 @@ export class JewelDrop implements GridGame {
 
   // Left click cycles, as ↑ does; right click drops a row, as ↓ does.
   handleMouseDown(button: MouseButton): void {
+    if (button === 'middle') return;
     this.handleKey(button === 'left' ? 'ArrowUp' : 'ArrowDown');
   }
 
