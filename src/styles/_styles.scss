@@ -49,7 +49,11 @@ em, i {
 }
 
 // Headings in the secondary font, which has a single weight: no synthesized bold.
-h1, h2, h3 {
+h1, h3 {
   font-family: var(--font-secondary);
   font-weight: normal;
+}
+
+h2 {
+  font-family: var(--font-display);
 }
