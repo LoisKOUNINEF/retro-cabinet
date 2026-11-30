@@ -9,9 +9,7 @@ export interface Face {
   sprite: Sprite;
 }
 
-// The cards' pictures: the cabinet's pixel art (the games' icons, Alien Attack's sprites, a few
-// bonus games' icons, the cup and the cabinet), enough for the biggest deck's 12 pairs and then some.
-// Saved rounds store indexes into this list: add new faces at the end, never reorder.
+// The cards' pictures.
 export const FACES: readonly Face[] = [
   { name: 'Falling Blocks', sprite: ICONS['falling-blocks'] },
   { name: 'Maze Chase', sprite: ICONS['maze-chase'] },
@@ -29,4 +27,5 @@ export const FACES: readonly Face[] = [
   { name: 'Naval Battle', sprite: NAVAL_BATTLE_ICON },
   { name: 'Trophy cup', sprite: CUP_ICON },
   { name: 'Arcade cabinet', sprite: CABINET_ICON },
+  { name: 'Question mark', sprite: ICONS['random'] },
 ];
