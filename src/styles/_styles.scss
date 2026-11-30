@@ -38,9 +38,18 @@ em, i {
   --error: #E06666;
   --border: #393D47;
   --bg-stage: #050607;
+  --font-primary: 'Overpass Mono', ui-monospace, monospace;
+  --font-secondary: 'Share Tech Mono', 'Overpass Mono', monospace;
+  --font-display: Manaspace, 'Share Tech Mono', monospace;
   body {
-    font-family: Dots, Manaspace, Arial, Helvetica, sans-serif;
+    font-family: var(--font-primary);
     background: var(--bg-app);
     color: var(--text);
   }
+}
+
+// Headings in the secondary font, which has a single weight: no synthesized bold.
+h1, h2, h3 {
+  font-family: var(--font-secondary);
+  font-weight: normal;
 }

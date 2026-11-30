@@ -55,8 +55,8 @@ export const isFireKey = (code: string) => FIRE_KEYS.includes(code);
 // A line of the Play section's controls, e.g. { action: 'Fire', codes: ['ArrowUp', ...FIRE_KEYS] }:
 // the keys are named in the player's layout. For a range of keys (digits, whose labels vary
 // with the layout), fixed text instead: { action: 'Drop in a column', keys: '1 to 7' }.
-// Only characters Manaspace draws: it has blank glyphs for some (e.g. – · é), which the browser
-// shows as gaps instead of falling back to another font (key-labels.test.js checks every game).
+// Only characters the body font (Overpass Mono) draws, so the hints look the same on every
+// system (key-labels.test.js checks every game).
 export type KeyHint = { action: string; codes: string[] } | { action: string; keys: string };
 
 // The usual hints' keys: the four arrows, and the two that pick what the cursor is on.
@@ -119,7 +119,7 @@ interface BaseGame extends SavableGame {
   // Touch layout, when it differs from DEFAULT_TOUCH (4-way D-pad, no button).
   readonly touch?: TouchLayout;
   // How to play, listed by the Play section's Rules button: the goal first, then a few short lines.
-  // A getter in games whose rules depend on their options. Only characters Manaspace draws (see KeyHint).
+  // A getter in games whose rules depend on their options. Only characters the body font draws (see KeyHint).
   readonly rules: string[];
   // The game's keys, listed by the Play section's Controls button (Space, play/pause, is in the status).
   readonly keyHints?: KeyHint[];

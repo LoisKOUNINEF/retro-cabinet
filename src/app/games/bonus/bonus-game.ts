@@ -34,7 +34,7 @@ export interface BonusGame extends SavableGame {
   // in the view); true when the game used it, so its default is prevented.
   handleKey(code: string): boolean;
   // How to play, listed by the Play section's Rules button: the goal first, then a few short lines.
-  // A getter in games whose rules depend on their options. Only characters Manaspace draws (see KeyHint).
+  // A getter in games whose rules depend on their options. Only characters the body font draws (see KeyHint).
   readonly rules: string[];
   // What a click (or a tap) does, listed after the keys: "Or click a column.".
   readonly clickHints: ClickHints;
@@ -46,7 +46,7 @@ export interface BonusGame extends SavableGame {
 }
 
 // The Controls' lines for the mouse and for touch screens, which may differ (a right-click is
-// a long press, the mouse wheel has no touch equivalent). Only characters Manaspace draws (see KeyHint).
+// a long press, the mouse wheel has no touch equivalent). Only characters the body font draws (see KeyHint).
 export interface ClickHints {
   mouse: string[];
   touch: string[];
