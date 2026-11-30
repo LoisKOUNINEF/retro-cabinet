@@ -33,6 +33,12 @@ describe('Matching Pairs', () => {
     expect([12, 16, 20, 24].map((cards) => deal({ cards }).columns)).toEqual([4, 4, 5, 6]);
   });
 
+  it('gives every face its own name and picture', () => {
+    expect(new Set(FACES.map((face) => face.name)).size).toBe(FACES.length);
+    expect(new Set(FACES.map((face) => face.sprite.join('\n'))).size).toBe(FACES.length);
+    expect(FACES.every((face) => face.sprite.length > 0)).toBeTruthy();
+  });
+
   it('keeps a matching pair face up', () => {
     const game = deal();
     const [a, b] = pairOf(game, game.cards[0].face);

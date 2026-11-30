@@ -1,3 +1,5 @@
+@use "mixins";
+
 .matching-pairs-board {
   --columns: 4;
   --rows: 4;
@@ -23,6 +25,22 @@
   @each $n in 3, 4 {
     &--rows-#{$n} {
       --rows: #{$n};
+    }
+  }
+
+  // Phones: the grid stands upright, its rows and columns swapped (4×3 → 3×4, 6×4 → 4×6).
+  // The cards still flow row by row, so the order read is the order seen.
+  @include mixins.respond-to(medium) {
+    @each $n in 4, 5, 6 {
+      &--cols-#{$n} {
+        --rows: #{$n};
+      }
+    }
+
+    @each $n in 3, 4 {
+      &--rows-#{$n} {
+        --columns: #{$n};
+      }
     }
   }
 }

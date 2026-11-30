@@ -1,6 +1,6 @@
 import {
   applyFields, cryptoRandom, FIRE_KEYS, isFireKey, isOn, levelFrom, levelOption, levelSpeed, onOff, pick, pickFields,
-  type GridGame, type GameDefinition, type Grid, type KeyHint, type MouseButton, type Random, type Snapshot, type TouchLayout,
+  type GridGame, type GameDefinition, type Grid, type KeyHint, type MouseButton, type MouseWheel, type Random, type Snapshot, type TouchLayout,
 } from '../game.js';
 
 const WIDTH = 6;
@@ -70,7 +70,7 @@ export class JewelDrop implements GridGame {
     { action: 'Move', codes: ['ArrowLeft', 'ArrowRight', 'ArrowDown'] },
     { action: 'Cycle', codes: ['ArrowUp', ...FIRE_KEYS] },
   ];
-  readonly mouseHint = 'Mouse: move, left click to cycle, right click to drop';
+  readonly mouseHint = 'Mouse: move, left click or wheel up to cycle, right click or wheel down to drop';
   // Held, the right button keeps dropping, as ↓ does.
   readonly mouseRepeat = { button: 'right' as const, ms: REPEAT_MS };
 
@@ -157,7 +157,13 @@ export class JewelDrop implements GridGame {
 
   // Left click cycles, as ↑ does; right click drops a row, as ↓ does.
   handleMouseDown(button: MouseButton): void {
+    if (button === 'middle') return;
     this.handleKey(button === 'left' ? 'ArrowUp' : 'ArrowDown');
+  }
+
+  // Wheel up cycles, as a left click does; wheel down drops a row, as a right click does.
+  handleMouseWheel(direction: MouseWheel): void {
+    this.handleKey(direction === 'up' ? 'ArrowUp' : 'ArrowDown');
   }
 
   cells(): Grid {

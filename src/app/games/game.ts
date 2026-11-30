@@ -63,7 +63,9 @@ export type KeyHint = { action: string; codes: string[] } | { action: string; ke
 export const ARROW_CODES = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
 export const PICK_CODES = ['Enter', 'Space'];
 
-export type MouseButton = 'left' | 'right';
+export type MouseButton = 'left' | 'middle' | 'right';
+// A wheel step: 'up' is the finger pushing the wheel away.
+export type MouseWheel = 'up' | 'down';
 
 export const UP: Point = { x: 0, y: -1 };
 export const DOWN: Point = { x: 0, y: 1 };
@@ -139,6 +141,8 @@ interface BaseGame extends SavableGame {
   // A button let go, for one held down (e.g. Alien Attack's fire). Not called while paused:
   // releaseKeys() lets go of everything then.
   handleMouseUp?(button: MouseButton): void;
+  // One wheel step (rate-limited by the view, so a trackpad doesn't spin the piece wildly).
+  handleMouseWheel?(direction: MouseWheel): void;
   // A button pressed again every `ms` while held, as a held key repeats (e.g. Falling Blocks' right-click drop).
   readonly mouseRepeat?: { button: MouseButton; ms: number };
   // Shown after the key hints, except on touch devices, e.g. 'Mouse: move, left click to rotate, right click to drop'.

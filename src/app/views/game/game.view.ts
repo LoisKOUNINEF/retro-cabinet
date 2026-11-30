@@ -11,7 +11,7 @@ import { TouchControlsComponent } from '../../components/touch-controls/touch-co
 import { GameLoop } from '../../games/game-loop.js';
 import { isControlKey } from '../keyboard.js';
 import type { MouseHandlers } from '../../components/mouse.js';
-import { DEFAULT_TOUCH, SAVE_VERSION, cryptoRandom, isFireKey, pick, type Game, type GameDefinition, type GameOption, type Grid, type MouseButton, type Settings } from '../../games/game.js';
+import { DEFAULT_TOUCH, SAVE_VERSION, cryptoRandom, isFireKey, pick, type Game, type GameDefinition, type GameOption, type Grid, type MouseButton, type MouseWheel, type Settings } from '../../games/game.js';
 import { PersistenceService, validSettings } from '../../services/persistence/persistence.service.js';
 import { GAMES, gamePath, type GameId } from '../../games/registry.js';
 import { createGamesMenu } from '../../components/games-menu/games-menu.js';
@@ -24,6 +24,9 @@ const templateFn = (game: Game, hasPreview: boolean, hasOptions: boolean) => htm
 
 // The left mouse button among the fire keys held to cease auto-fire (GameView._fireHeld).
 const MOUSE_FIRE = 'Mouse';
+// At most one wheel step this often in one direction: a trackpad or a free-spinning
+// wheel sends dozens of events per gesture.
+const WHEEL_STEP_MS = 60;
 const PREVENTED_KEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 
 // One view for every game: renders once, then the loop repaints the board and HUD
@@ -71,10 +74,23 @@ export class GameView extends View {
       this.stopMouseRepeat();
       if (this._fireHeld.delete(MOUSE_FIRE)) return this.resumeFire();
       if (!this._loop.isRunning) return;
-      const released: MouseButton[] = button ? [button] : ['left', 'right'];
+      const released: MouseButton[] = button ? [button] : ['left', 'middle', 'right'];
       released.forEach((b) => this._game.handleMouseUp?.(b));
     },
+    wheel: (direction) => {
+      if (!this._loop.isRunning || !this._game.handleMouseWheel) return false;
+      // Still used inside the cooldown, so the page doesn't scroll mid-gesture.
+      const now = Date.now();
+      const last = this._lastWheel;
+      if (last?.direction === direction && now - last.at < WHEEL_STEP_MS) return true;
+      this._lastWheel = { direction, at: now };
+      this._game.handleMouseWheel(direction);
+      this.update();
+      return true;
+    },
   };
+  // The last wheel step taken, for WHEEL_STEP_MS.
+  private _lastWheel: { direction: MouseWheel; at: number } | null = null;
   // The mouse's last position on the board, and the timer repeating a held button.
   private _mouseAt = { x: 0, y: 0 };
   private _mouseRepeat: ReturnType<typeof setInterval> | null = null;
@@ -100,7 +116,7 @@ export class GameView extends View {
   override registerChildren(): Nutin.ComponentConfig[] {
     const { width, height } = this._game;
     const touch = this._game.touch ?? DEFAULT_TOUCH;
-    const mouse = this._game.handleMouseMove || this._game.handleMouseDown ? this._mouse : undefined;
+    const mouse = this._game.handleMouseMove || this._game.handleMouseDown || this._game.handleMouseWheel ? this._mouse : undefined;
     const children: Nutin.ComponentConfig[] = [{
       selector: 'board',
       // A new size (e.g. another maze) needs a new board, and so does a game with(out) mouse controls.

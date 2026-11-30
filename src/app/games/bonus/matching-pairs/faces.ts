@@ -1,5 +1,6 @@
-import { ICONS } from '../../icons.js';
-import { CANNON, ALIEN_SPRITES, UFO } from '../../alien-attack/sprites.js';
+import { CABINET_ICON, CUP_ICON, ICONS } from '../../icons.js';
+import { ALIEN_SPRITES, UFO } from '../../alien-attack/sprites.js';
+import { MINEFIELD_ICON, NAVAL_BATTLE_ICON } from '../icons.js';
 import type { Sprite } from '../../sprites.js';
 
 export interface Face {
@@ -8,7 +9,7 @@ export interface Face {
   sprite: Sprite;
 }
 
-// The cards' pictures: the cabinet's pixel art, enough for the biggest deck's 12 pairs and then some.
+// The cards' pictures.
 export const FACES: readonly Face[] = [
   { name: 'Falling Blocks', sprite: ICONS['falling-blocks'] },
   { name: 'Maze Chase', sprite: ICONS['maze-chase'] },
@@ -22,5 +23,9 @@ export const FACES: readonly Face[] = [
   { name: 'Squid alien', sprite: ALIEN_SPRITES.squid[0] },
   { name: 'Octopus alien', sprite: ALIEN_SPRITES.octopus[0] },
   { name: 'UFO', sprite: UFO },
-  { name: 'Laser cannon', sprite: CANNON },
+  { name: 'Minefield', sprite: MINEFIELD_ICON },
+  { name: 'Naval Battle', sprite: NAVAL_BATTLE_ICON },
+  { name: 'Trophy cup', sprite: CUP_ICON },
+  { name: 'Arcade cabinet', sprite: CABINET_ICON },
+  { name: 'Question mark', sprite: ICONS.random },
 ];

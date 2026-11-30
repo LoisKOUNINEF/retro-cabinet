@@ -2,7 +2,7 @@ import {
   applyFields, cryptoRandom, ARROW_DIRECTIONS, directionName, isOn, levelFrom, levelOption, livesFrom, livesOption, onOff, overlaps, pick, pickFields, UP,
   type CanvasGame, type GameDefinition, type Point, type Random, type Rect, type Snapshot,
   ARROW_CODES,
-  type KeyHint,
+  type KeyHint, type MouseButton, type MouseWheel,
 } from '../game.js';
 import { drawFrogCrossing } from './frog-crossing.draw.js';
 import {
@@ -98,6 +98,7 @@ export class FrogCrossing implements CanvasGame {
   }
 
   readonly keyHints: KeyHint[] = [{ action: 'Hop', codes: ARROW_CODES }];
+  readonly mouseHint = 'Mouse: click left or right to hop sideways, wheel to hop up or down';
   readonly kind = 'canvas';
   readonly id = 'frog-crossing';
   readonly title = 'Frog Crossing';
@@ -236,6 +237,17 @@ export class FrogCrossing implements CanvasGame {
 
   get hasTimeLimit(): boolean {
     return Boolean(this.options.timeLimit);
+  }
+
+  // Left click hops left, right click right, as the arrows do (one hop per click).
+  handleMouseDown(button: MouseButton): void {
+    if (button === 'left') this.handleKey('ArrowLeft');
+    if (button === 'right') this.handleKey('ArrowRight');
+  }
+
+  // Wheel away hops up, towards you down; a step during a hop is ignored, as a key is.
+  handleMouseWheel(direction: MouseWheel): void {
+    this.handleKey(direction === 'up' ? 'ArrowUp' : 'ArrowDown');
   }
 
   // Where the frog is drawn: part-way through its hop, if any.

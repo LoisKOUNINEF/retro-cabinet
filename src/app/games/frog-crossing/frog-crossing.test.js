@@ -78,6 +78,34 @@ describe('Frog Crossing', () => {
     expect(game.frogPosition).toEqual({ x: START.x, y: 11 * TILE });
   });
 
+  it('mouse: hops left and right on clicks, one hop per click, and ignores a wheel click', () => {
+    const game = newGame();
+
+    game.handleMouseDown('left');
+    game.handleMouseDown('right');
+    expect(game.frog).toEqual({ x: START.x - TILE, row: 12, facing: 'left' });
+    game.tick(HOP_MS);
+
+    game.handleMouseDown('right');
+    game.tick(HOP_MS);
+    expect(game.frog).toEqual({ ...START, facing: 'right' });
+
+    game.handleMouseDown('middle');
+    expect(game.hop).toBe(null);
+    expect(game.frog).toEqual({ ...START, facing: 'right' });
+  });
+
+  it('mouse: hops up on wheel up and down on wheel down', () => {
+    const game = newGame();
+
+    game.handleMouseWheel('up');
+    expect(game.frog).toEqual({ x: START.x, row: 11, facing: 'up' });
+    game.tick(HOP_MS);
+
+    game.handleMouseWheel('down');
+    expect(game.frog).toEqual({ x: START.x, row: 12, facing: 'down' });
+  });
+
   it('scores only rows not reached yet by this frog', () => {
     const game = newGame();
     hop(game, 'ArrowLeft');

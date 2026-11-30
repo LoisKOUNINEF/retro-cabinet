@@ -152,7 +152,7 @@
 // opponent's up the right, the stores above and below: still anticlockwise.
 @include mixins.respond-to(medium) {
   .wari {
-    --pit: min(calc((var(--stage-height, 65dvh) - 8rem - 5 * var(--gap)) / 6), calc((var(--stage-width, 100vw) - 3rem) / 2), 4.5rem);
+    --pit: min(calc((var(--stage-height, 65dvh) - 9.5rem - 5 * var(--gap)) / 6), calc((var(--stage-width, 100vw) - 3rem) / 2), 7rem);
     grid-template-columns: auto auto;
     grid-template-areas:
       "ai-store ai-store"
@@ -174,6 +174,6 @@
   }
 
   .wari__store-count {
-    font-size: 1.1rem;
+    font-size: min(1.6rem, calc(var(--pit) / 3));
   }
 }

@@ -1,3 +1,5 @@
+@use "mixins";
+
 .code-breaker {
   --pegs: 4;
   --tries: 10;
@@ -210,5 +212,33 @@
 
   .code-breaker__key-peg {
     fill: var(--text);
+  }
+}
+
+// Phones: the legend goes (its hints are in the Rules), and the colours wrap when there are
+// many (9: 5 then 4), so the rows get the room: --peg counts the palette's rows, not the legend.
+@include mixins.respond-to(medium) {
+  .code-breaker {
+    --palette-rows: 1;
+    --peg: min(
+      calc(var(--stage-width, 100vw) / (var(--pegs) + 4)),
+      calc((var(--stage-height, 100vh) - 3rem) / (var(--tries) + 1 + 1.3 * var(--palette-rows)) - var(--gap) - 0.3rem),
+      3rem
+    );
+
+    &--colours-9 {
+      --palette-rows: 2;
+    }
+  }
+
+  .code-breaker--colours-9 .code-breaker__palette {
+    // Five colours and their gaps a row; the rest centred under them.
+    max-width: calc(5 * var(--peg) * 1.15 + 4 * var(--peg) / 4);
+    // Room for the second row's number keys, above each colour.
+    row-gap: 1.1rem;
+  }
+
+  .code-breaker__legend {
+    display: none;
   }
 }

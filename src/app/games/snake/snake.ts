@@ -142,6 +142,7 @@ export class Snake implements GridGame {
 
   // Turns from where the snake is going: left click counter-clockwise, right click clockwise.
   handleMouseDown(button: MouseButton): void {
+    if (button === 'middle') return;
     this.turn(quarterTurn(this.direction, button === 'right'));
   }
 

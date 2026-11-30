@@ -746,6 +746,76 @@ describe('GameView', () => {
     getContext.restore();
   });
 
+  it('mouse: jumps through Space Rocks hyperspace on a wheel click, with no autoscroll, or a scroll', () => {
+    const anyContext = new Proxy({}, { get: (target, key) => target[key] ?? (() => {}) });
+    const getContext = spyOn(window.HTMLCanvasElement.prototype, 'getContext').andReturn(anyContext);
+    const game = new SpaceRocks({ random: () => 0.25, hyperspace: true });
+    view = new GameView(definitionOf(game));
+    view.render();
+    view.onEnter();
+    press('Space');
+    const hyperspace = spyOn(game, 'hyperspace');
+
+    const middle = new window.PointerEvent('pointerdown', { button: 1, pointerType: 'mouse', bubbles: true, cancelable: true });
+    $('canvas.game-canvas').dispatchEvent(middle);
+    expect(middle.defaultPrevented).toBeTruthy();
+    expect(hyperspace.callCount).toBe(1);
+
+    const wheel = new window.WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true });
+    $('canvas.game-canvas').dispatchEvent(wheel);
+    expect(wheel.defaultPrevented).toBeTruthy();
+    expect(hyperspace.callCount).toBe(2);
+    getContext.restore();
+  });
+
+  it('mouse: takes a second button pressed and let go while the first is held', () => {
+    const anyContext = new Proxy({}, { get: (target, key) => target[key] ?? (() => {}) });
+    const getContext = spyOn(window.HTMLCanvasElement.prototype, 'getContext').andReturn(anyContext);
+    const game = new SpaceRocks({ random: () => 0 });
+    view = new GameView(definitionOf(game));
+    view.render();
+    view.onEnter();
+    press('Space');
+    const pointer = (type, button, buttons) => $('canvas.game-canvas').dispatchEvent(
+      new window.PointerEvent(type, { button, buttons, pointerType: 'mouse', bubbles: true, cancelable: true }));
+
+    // Right held, then left pressed: browsers send that second press as a move.
+    pointer('pointerdown', 2, 2);
+    pointer('pointermove', 0, 3);
+    expect(game.thrusting).toBeTruthy();
+    expect(game.bullets.length).toBe(1);
+
+    // A plain move (button -1) changes nothing; letting go of right comes as a move too.
+    pointer('pointermove', -1, 3);
+    pointer('pointermove', 2, 1);
+    expect(game.thrusting).toBeFalsy();
+    expect(game.bullets.length).toBe(1);
+    pointer('pointerup', 0, 0);
+    getContext.restore();
+  });
+
+  it('mouse: hops the frog sideways on clicks and up on the wheel', () => {
+    const anyContext = new Proxy({}, { get: () => () => {} });
+    const getContext = spyOn(window.HTMLCanvasElement.prototype, 'getContext').andReturn(anyContext);
+    const game = frogCrossingGame.create({});
+    view = new GameView(definitionOf(game));
+    view.render();
+    view.onEnter();
+    press('Space');
+    const { x, row } = game.frog;
+
+    $('canvas.game-canvas').dispatchEvent(new window.PointerEvent('pointerdown', { button: 2, pointerType: 'mouse', bubbles: true, cancelable: true }));
+    expect(game.frog).toEqual({ x: x + 16, row, facing: 'right' });
+    $('canvas.game-canvas').dispatchEvent(new window.PointerEvent('pointerup', { button: 2, pointerType: 'mouse', bubbles: true, cancelable: true }));
+
+    game.hop = null;
+    const wheel = new window.WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true });
+    $('canvas.game-canvas').dispatchEvent(wheel);
+    expect(wheel.defaultPrevented).toBeTruthy();
+    expect(game.frog).toEqual({ x: x + 16, row: row - 1, facing: 'up' });
+    getContext.restore();
+  });
+
   it('updates the key hints when turning auto-fire on', async () => {
     const getContext = spyOn(window.HTMLCanvasElement.prototype, 'getContext').andReturn(fakeCanvasContext());
     view = new GameView(alienAttackGame);
@@ -905,6 +975,70 @@ describe('GameView', () => {
     getContext.restore();
   });
 
+  const wheelOnBoard = (deltaY, { deltaX = 0, ctrlKey = false, inverted } = {}) => {
+    const event = new window.WheelEvent('wheel', { deltaY, deltaX, ctrlKey, bubbles: true, cancelable: true });
+    // Safari's flag for natural scrolling, which jsdom doesn't have.
+    if (inverted !== undefined) Object.defineProperty(event, 'webkitDirectionInvertedFromDevice', { value: inverted });
+    $('.game-board').dispatchEvent(event);
+    return event;
+  };
+
+  it('mouse: rotates on wheel up and drops a row on wheel down, only while playing', () => {
+    const game = fallingBlocks();
+    const shape = game.piece.shape;
+
+    const paused = wheelOnBoard(-100);
+    expect(paused.defaultPrevented).toBeFalsy();
+    expect(game.piece.shape).toBe(shape);
+
+    press('Space');
+    const up = wheelOnBoard(-100);
+    expect(up.defaultPrevented).toBeTruthy();
+    expect(game.piece.shape).not.toBe(shape);
+
+    const y = game.piece.y;
+    expect(wheelOnBoard(100).defaultPrevented).toBeTruthy();
+    expect(game.piece.y).toBe(y + 1);
+  });
+
+  it('mouse: takes one wheel step per 60ms in one direction, still keeping the page from scrolling', () => {
+    const game = fallingBlocks();
+    press('Space');
+
+    const y = game.piece.y;
+    wheelOnBoard(100);
+    expect(wheelOnBoard(100).defaultPrevented).toBeTruthy();
+    expect(game.piece.y).toBe(y + 1);
+
+    advanceTimersByTime(60);
+    wheelOnBoard(100);
+    expect(game.piece.y).toBe(y + 2);
+
+    // A change of direction goes through at once.
+    const shape = game.piece.shape;
+    wheelOnBoard(-100);
+    expect(game.piece.shape).not.toBe(shape);
+  });
+
+  it('mouse: flips the wheel under Safari natural scrolling, and leaves zoom and sideways scrolls alone', () => {
+    const game = fallingBlocks();
+    press('Space');
+    const shape = game.piece.shape;
+    const y = game.piece.y;
+
+    // Finger away, flipped by the system: a scroll down that is a wheel up.
+    wheelOnBoard(100, { inverted: true });
+    expect(game.piece.shape).not.toBe(shape);
+    expect(game.piece.y).toBe(y);
+
+    advanceTimersByTime(60);
+    const zoom = wheelOnBoard(100, { ctrlKey: true });
+    const sideways = wheelOnBoard(10, { deltaX: 50 });
+    expect(zoom.defaultPrevented).toBeFalsy();
+    expect(sideways.defaultPrevented).toBeFalsy();
+    expect(game.piece.y).toBe(y);
+  });
+
   it('mouse: ignores touch on the board, and the middle button', () => {
     const game = fallingBlocks();
     press('Space');
@@ -925,14 +1059,18 @@ describe('GameView', () => {
     view.onExit();
     view.destroy();
 
-    // Space Rocks draws paths: a context taking any call.
+    // Every cabinet game takes the mouse: a Frog Crossing without its mouse controls stands in
+    // for one that doesn't. It draws paths: a context taking any call.
     const anyContext = new Proxy({}, { get: () => () => {} });
     const getContext = spyOn(window.HTMLCanvasElement.prototype, 'getContext').andReturn(anyContext);
-    view = new GameView(spaceRocksGame);
+    const noMouse = frogCrossingGame.create({});
+    noMouse.handleMouseDown = undefined;
+    noMouse.handleMouseWheel = undefined;
+    view = new GameView(definitionOf(noMouse));
     view.render();
-    const rocksMenu = new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true });
-    $('canvas.game-canvas').dispatchEvent(rocksMenu);
-    expect(rocksMenu.defaultPrevented).toBeFalsy();
+    const frogMenu = new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    $('canvas.game-canvas').dispatchEvent(frogMenu);
+    expect(frogMenu.defaultPrevented).toBeFalsy();
     getContext.restore();
   });
 
@@ -940,7 +1078,7 @@ describe('GameView', () => {
     resetKeyLabels();
     fallingBlocks();
     await flushPromises();
-    expect(controlLines()).toEqual(['Move: ← → ↓', 'Rotate: ↑ or E', 'Rotate back: Q', 'Mouse: move, left click to rotate, right click to drop']);
+    expect(controlLines()).toEqual(['Move: ← → ↓', 'Rotate: ↑ or E', 'Rotate back: Q', 'Mouse: move, left click or wheel up to rotate, right click or wheel down to drop']);
     view.onExit();
     view.destroy();
 
