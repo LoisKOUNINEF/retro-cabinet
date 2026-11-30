@@ -794,6 +794,28 @@ describe('GameView', () => {
     getContext.restore();
   });
 
+  it('mouse: hops the frog sideways on clicks and up on the wheel', () => {
+    const anyContext = new Proxy({}, { get: () => () => {} });
+    const getContext = spyOn(window.HTMLCanvasElement.prototype, 'getContext').andReturn(anyContext);
+    const game = frogCrossingGame.create({});
+    view = new GameView(definitionOf(game));
+    view.render();
+    view.onEnter();
+    press('Space');
+    const { x, row } = game.frog;
+
+    $('canvas.game-canvas').dispatchEvent(new window.PointerEvent('pointerdown', { button: 2, pointerType: 'mouse', bubbles: true, cancelable: true }));
+    expect(game.frog).toEqual({ x: x + 16, row, facing: 'right' });
+    $('canvas.game-canvas').dispatchEvent(new window.PointerEvent('pointerup', { button: 2, pointerType: 'mouse', bubbles: true, cancelable: true }));
+
+    game.hop = null;
+    const wheel = new window.WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true });
+    $('canvas.game-canvas').dispatchEvent(wheel);
+    expect(wheel.defaultPrevented).toBeTruthy();
+    expect(game.frog).toEqual({ x: x + 16, row: row - 1, facing: 'up' });
+    getContext.restore();
+  });
+
   it('updates the key hints when turning auto-fire on', async () => {
     const getContext = spyOn(window.HTMLCanvasElement.prototype, 'getContext').andReturn(fakeCanvasContext());
     view = new GameView(alienAttackGame);
@@ -1037,10 +1059,14 @@ describe('GameView', () => {
     view.onExit();
     view.destroy();
 
-    // Frog Crossing, which has no mouse controls, draws paths: a context taking any call.
+    // Every cabinet game takes the mouse: a Frog Crossing without its mouse controls stands in
+    // for one that doesn't. It draws paths: a context taking any call.
     const anyContext = new Proxy({}, { get: () => () => {} });
     const getContext = spyOn(window.HTMLCanvasElement.prototype, 'getContext').andReturn(anyContext);
-    view = new GameView(frogCrossingGame);
+    const noMouse = frogCrossingGame.create({});
+    noMouse.handleMouseDown = undefined;
+    noMouse.handleMouseWheel = undefined;
+    view = new GameView(definitionOf(noMouse));
     view.render();
     const frogMenu = new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true });
     $('canvas.game-canvas').dispatchEvent(frogMenu);
