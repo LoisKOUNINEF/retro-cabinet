@@ -1,7 +1,7 @@
 import { NavalBattleBoardComponent, type NavalBattleBoardConfig } from '../../../components/naval-battle-board/naval-battle-board.component.js';
 import type { Stat } from '../../../components/stats/stat/stat.component.js';
 import type { TallyResult } from '../../../services/persistence/persistence.service.js';
-import { ARROW_DIRECTIONS, choiceOf, type GameOption, type Random, type Settings, ARROW_CODES, PICK_CODES, type KeyHint } from '../../game.js';
+import { ARROW_DIRECTIONS, applyFields, choiceOf, pickFields, type GameOption, type Random, type Settings, type Snapshot, ARROW_CODES, PICK_CODES, type KeyHint } from '../../game.js';
 import type { BonusGame, BonusGameDefinition, ClickHints } from '../bonus-game.js';
 import { AI_DELAY_MS, DIFFICULTY_OPTION, FIRST_OPTION, type Difficulty } from '../turns.js';
 import { chooseShot } from './ai.js';
@@ -38,6 +38,10 @@ export interface NavalBattleOptions {
 }
 
 const MIDDLE = (GRID / 2 - 1) * GRID + GRID / 2 - 1;
+
+// Saved while placing the fleet, and on the player's shot: the round's plain fields, and each
+// side's waters (Waters.toSnapshot).
+const SAVED_FIELDS = ['phase', 'placed', 'horizontal', 'cursor', 'turn', 'lastShot'];
 
 // A round against the AI: place your fleet, then shoot in turns at the AI's waters while it
 // shoots at yours. Sink all five of its ships first.
@@ -77,7 +81,7 @@ export class NavalBattle implements BonusGame {
   cursor = MIDDLE;
   turn: Side = 'player';
   // The AI's fleet, and the player's once the battle starts.
-  readonly enemy: Waters;
+  enemy: Waters;
   player: Waters | null = null;
   // The last shot of each side, for the board and the status line.
   lastShot: { side: Side; cell: number; result: ShotResult } | null = null;
@@ -135,6 +139,24 @@ export class NavalBattle implements BonusGame {
     const last = this.lastShot;
     const told = last ? `${this.describe(last.side, last.result)} ` : '';
     return `${told}${this.turn === 'player' ? 'Your shot.' : 'Thinking…'}`;
+  }
+
+  // Placing the fleet, or the player's shot with the AI's done.
+  get awaitsPlayer(): boolean {
+    return !this.locked && this._aiWait === null;
+  }
+
+  snapshot(): Snapshot {
+    return { ...pickFields(this, SAVED_FIELDS), enemy: this.enemy.toSnapshot(), player: this.player?.toSnapshot() ?? null };
+  }
+
+  restore(snapshot: Snapshot): void {
+    applyFields(this, snapshot, SAVED_FIELDS);
+    this.enemy = Waters.fromSnapshot(snapshot['enemy']);
+    this.player = snapshot['player'] === null ? null : Waters.fromSnapshot(snapshot['player']);
+    if (this.phase === 'battle' && !this.player) throw new Error('Saved battle has no player fleet.');
+    // Saved on the player's turn; should it be the AI's, it shoots again.
+    this._aiWait = this.locked && !this.isOver ? AI_DELAY_MS : null;
   }
 
   nextTickIn(): number | null {

@@ -1,4 +1,7 @@
-// Shown only where the touch controls are (touch-controls.component.scss).
+@use "mixins";
+
+// Shown where the touch controls are (touch-controls.component.scss), and on phone widths,
+// where the panel and its play button are in the HUD drawer.
 .play-toggle {
   display: none;
   width: 40px;
@@ -12,6 +15,10 @@
   line-height: 1;
   touch-action: manipulation;
   cursor: pointer;
+
+  @include mixins.respond-to(medium) {
+    display: block;
+  }
 }
 
 @media (pointer: coarse) {

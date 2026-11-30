@@ -1,7 +1,7 @@
 import { MinefieldBoardComponent, type MinefieldBoardConfig, type MinefieldView } from '../../../components/minefield-board/minefield-board.component.js';
 import type { Stat } from '../../../components/stats/stat/stat.component.js';
 import type { TallyResult } from '../../../services/persistence/persistence.service.js';
-import { ARROW_DIRECTIONS, choiceOf, shuffle, type GameOption, type Random, type Settings, ARROW_CODES, PICK_CODES, type KeyHint } from '../../game.js';
+import { applyFields, pickFields, ARROW_DIRECTIONS, choiceOf, shuffle, type GameOption, type Random, type Settings, ARROW_CODES, PICK_CODES, type KeyHint, type Snapshot } from '../../game.js';
 import type { BonusGame, BonusGameDefinition, ClickHints } from '../bonus-game.js';
 
 export const SIZE_OPTION: GameOption<'easy' | 'medium' | 'hard'> = {
@@ -42,6 +42,9 @@ export interface MineCell {
 }
 
 const SECOND = 1000;
+
+// Saved after each move: the field (mines included), the clock and the round's end.
+const SAVED_FIELDS = ['cells', 'cursor', 'elapsed', 'exploded', '_laid', '_won'];
 
 export interface MinefieldOptions extends Field {
   random: Random;
@@ -107,6 +110,19 @@ export class Minefield implements BonusGame {
     if (this._won) return `Cleared in ${Math.ceil(this.elapsed / SECOND)} s!${again}`;
     if (this.exploded !== null) return `Boom! You hit a mine.${again}`;
     return this._laid ? 'Careful…' : 'Dig anywhere: the first cell is always safe.';
+  }
+
+  // Nothing but the player's moves: the clock only shows the time.
+  readonly awaitsPlayer = true;
+
+  snapshot(): Snapshot {
+    return pickFields(this, SAVED_FIELDS);
+  }
+
+  restore(snapshot: Snapshot): void {
+    const cells = this.cells.length;
+    applyFields(this, snapshot, SAVED_FIELDS);
+    if (this.cells.length !== cells) throw new Error("Saved field doesn't fit the size.");
   }
 
   // The clock runs from the first dig to the end: a tick on each whole second.

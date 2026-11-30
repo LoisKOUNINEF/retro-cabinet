@@ -1,7 +1,7 @@
 import { WariBoardComponent, type WariBoardConfig } from '../../../components/wari-board/wari-board.component.js';
 import type { Stat } from '../../../components/stats/stat/stat.component.js';
 import type { TallyResult } from '../../../services/persistence/persistence.service.js';
-import { choiceOf, type Random, type Settings, PICK_CODES, type KeyHint } from '../../game.js';
+import { applyFields, choiceOf, pickFields, type Random, type Settings, type Snapshot, PICK_CODES, type KeyHint } from '../../game.js';
 import { clickHint, type BonusGame, type BonusGameDefinition } from '../bonus-game.js';
 import { AI_DELAY_MS, DIFFICULTY_OPTION, FIRST_OPTION, type Difficulty } from '../turns.js';
 import { WARI_OPTIONS, choosePit } from './ai.js';
@@ -14,6 +14,9 @@ export const CAPTURE_MS = 500;
 // idle: the player's turn, or the game over; thinking: the AI's pause before its move;
 // sowing: a move's seeds dropping one by one; capturing: its captured pits about to empty.
 export type Phase = 'idle' | 'thinking' | 'sowing' | 'capturing';
+
+// Saved between moves, on the player's turn: the position (a plain object) and what led to it.
+const SAVED_FIELDS = ['state', 'cursor', '_note'];
 
 export interface WariOptions {
   difficulty: Difficulty;
@@ -106,6 +109,25 @@ export class WariRound implements BonusGame {
       : this.state.ending === 'starved' ? 'No move gives seeds: each side keeps its own. ' : '';
     const result = player > ai ? `You win ${player} to ${ai}!` : ai > player ? `Your opponent wins ${ai} to ${player}.` : `Draw, ${player} each.`;
     return `${why}${result}`;
+  }
+
+  // The player's turn, every seed sown.
+  get awaitsPlayer(): boolean {
+    return !this.locked;
+  }
+
+  snapshot(): Snapshot {
+    return pickFields(this, SAVED_FIELDS);
+  }
+
+  restore(snapshot: Snapshot): void {
+    applyFields(this, snapshot, SAVED_FIELDS);
+    this.phase = 'idle';
+    this._move = null;
+    this._sown = 0;
+    this._wait = 0;
+    // Saved on the player's turn; should it be the AI's, it plays again.
+    if (!this.isOver && this.state.turn === 'ai') this.think();
   }
 
   nextTickIn(): number | null {

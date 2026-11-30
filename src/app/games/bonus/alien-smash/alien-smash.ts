@@ -1,6 +1,6 @@
 import { AlienSmashBoardComponent, type AlienSmashBoardConfig } from '../../../components/alien-smash-board/alien-smash-board.component.js';
 import type { Stat } from '../../../components/stats/stat/stat.component.js';
-import { ARROW_DIRECTIONS, choiceOf, levelSpeed, pick, type GameOption, type Random, type Settings, ARROW_CODES, type KeyHint } from '../../game.js';
+import { ARROW_DIRECTIONS, applyFields, pickFields, choiceOf, levelSpeed, pick, type GameOption, type Random, type Settings, ARROW_CODES, type KeyHint, type Snapshot } from '../../game.js';
 import type { AlienType } from '../../alien-attack/sprites.js';
 import { clickHint, type BonusGame, type BonusGameDefinition } from '../bonus-game.js';
 
@@ -68,6 +68,9 @@ export interface AlienSmashOptions {
 
 const emptyHole = (): Hole => ({ target: null, state: 'up', points: 0, timeLeft: 0 });
 
+// Saved when it pauses (BonusGameDefinition.realtime): the whole round, the aliens up included.
+const SAVED_FIELDS = ['holes', 'score', 'hits', 'level', 'timeLeft', 'cursor', '_nextPop'];
+
 // The number key for each hole, laid out as on a numpad: 7 8 9 on the top row.
 export const HOLE_KEYS = [7, 8, 9, 4, 5, 6, 1, 2, 3];
 
@@ -109,6 +112,15 @@ export class AlienSmash implements BonusGame {
   // How long an alien stays up at the current level.
   get stay(): number {
     return levelSpeed(STAY_MS[this.options.speed], this.level);
+  }
+
+  snapshot(): Snapshot {
+    return pickFields(this, SAVED_FIELDS);
+  }
+
+  restore(snapshot: Snapshot): void {
+    applyFields(this, snapshot, SAVED_FIELDS);
+    if (this.holes.length !== HOLES) throw new Error('Saved holes are corrupt.');
   }
 
   nextTickIn(): number | null {

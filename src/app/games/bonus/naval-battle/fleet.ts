@@ -115,6 +115,19 @@ export class Waters {
 
   constructor(readonly ships: readonly Ship[]) {}
 
+  // Saving: its ships and the shots fired at it, JSON-safe.
+  toSnapshot(): { ships: Ship[]; shots: (Shot | null)[] } {
+    return structuredClone({ ships: [...this.ships], shots: this.shots });
+  }
+
+  static fromSnapshot(saved: unknown): Waters {
+    const { ships, shots } = (saved ?? {}) as { ships?: unknown; shots?: unknown };
+    if (!Array.isArray(ships) || !Array.isArray(shots) || shots.length !== GRID * GRID) throw new Error('Saved waters are corrupt.');
+    const waters = new Waters(structuredClone(ships) as Ship[]);
+    waters.shots.splice(0, shots.length, ...(shots as (Shot | null)[]));
+    return waters;
+  }
+
   shipAt(cell: number): Ship | undefined {
     return this.ships.find((ship) => ship.cells.includes(cell));
   }

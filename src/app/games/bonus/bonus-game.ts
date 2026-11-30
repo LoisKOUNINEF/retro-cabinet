@@ -1,6 +1,6 @@
 import type { Component } from '../../../core/index.js';
 import type { Stat } from '../../components/stats/stat/stat.component.js';
-import type { GameOption, KeyHint, Random, Settings } from '../game.js';
+import type { GameOption, KeyHint, Random, SavableDefinition, SavableGame, Settings } from '../game.js';
 import type { TallyResult } from '../../services/persistence/persistence.service.js';
 import type { BonusGameId } from './registry.js';
 
@@ -8,7 +8,9 @@ import type { BonusGameId } from './registry.js';
 // the game owns its state, rules and timing (an AI thinking, cards turning back, a clock),
 // and knows nothing about the DOM or timers. The view asks when it next needs a tick,
 // waits that long, then ticks it; between ticks the game waits for the player.
-export interface BonusGame {
+// Saving (snapshot/restore): turn-based games are saved whenever they wait for the player
+// (awaitsPlayer), realtime ones when they pause.
+export interface BonusGame extends SavableGame {
   // The Play section's line, e.g. "Your turn (X)." or "You win!".
   readonly status: string;
   // The round has ended: Enter or Space starts the next one.
@@ -18,6 +20,9 @@ export interface BonusGame {
   // For games keeping a score table.
   readonly score?: number;
   readonly level?: number;
+  // Turn-based games: nothing is pending (an opponent's move, sowing, rolling dice, cards
+  // turning back), the round waits for the player. Only such a state is saved.
+  readonly awaitsPlayer?: boolean;
   // ms until the game next needs tick(); null while it waits for the player.
   nextTickIn(): number | null;
   // dt: the ms waited, as asked by nextTickIn().
@@ -83,9 +88,9 @@ export type BonusResults<G extends BonusGame> = {
 
 // What a route hands to the BonusGameView: how to build a round from the chosen options,
 // its board, and how its results are kept.
-export interface BonusGameDefinition<G extends BonusGame = BonusGame, C extends object = object> {
+export interface BonusGameDefinition<G extends BonusGame = BonusGame, C extends object = object> extends SavableDefinition {
   id: BonusGameId;
-  // Names the stored options and results; defaults to the id.
+  // Names the stored options, results and save; defaults to the id.
   storageId?: string;
   options: GameOption[];
   create(settings: Settings, random: Random): G;
