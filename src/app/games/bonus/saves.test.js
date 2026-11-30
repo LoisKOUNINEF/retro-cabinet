@@ -6,6 +6,7 @@ import { matchFourGame } from '#root/dist/src/app/games/bonus/match-four/match-f
 import { matchingPairsGame } from '#root/dist/src/app/games/bonus/matching-pairs/matching-pairs.js';
 import { minefieldGame } from '#root/dist/src/app/games/bonus/minefield/minefield.js';
 import { navalBattleGame } from '#root/dist/src/app/games/bonus/naval-battle/naval-battle.js';
+import { pegSolitaireGame } from '#root/dist/src/app/games/bonus/peg-solitaire/peg-solitaire.js';
 import { noughtsCrossesGame } from '#root/dist/src/app/games/bonus/noughts-and-crosses/noughts-and-crosses.js';
 import { shutTheBoxGame } from '#root/dist/src/app/games/bonus/shut-the-box/shut-the-box.js';
 import { wariGame } from '#root/dist/src/app/games/bonus/wari/wari.js';
@@ -38,6 +39,11 @@ const MOVES = {
     game.select(0);
   },
   'shut-the-box': (game) => game.select(2, 'roll'),
+  'peg-solitaire': (game) => {
+    game.select(10);
+    game.select(24);
+    game.select(31);
+  },
 };
 
 // Ticks until the round waits for the player again (the opponent answered, the dice landed…).
@@ -45,7 +51,7 @@ const settle = (game) => {
   for (let i = 0; i < 1000 && !game.isOver && game.awaitsPlayer === false; i++) game.tick(game.nextTickIn() ?? 0);
 };
 
-const DEFINITIONS = [matchFourGame, noughtsCrossesGame, dotsAndBoxesGame, wariGame, minefieldGame, codeBreakerGame, matchingPairsGame, navalBattleGame, shutTheBoxGame];
+const DEFINITIONS = [matchFourGame, noughtsCrossesGame, dotsAndBoxesGame, wariGame, minefieldGame, codeBreakerGame, matchingPairsGame, navalBattleGame, shutTheBoxGame, pegSolitaireGame];
 // Each game played against an opponent, with the options giving it one.
 const OPPONENTS = [
   [matchFourGame, {}],

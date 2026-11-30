@@ -195,7 +195,7 @@ describe('BonusGameView', () => {
   it('has a games menu: the bonus hub, each bonus game (this one current) and Random', () => {
     open();
     expect($('.game__back').textContent).toBe('Games');
-    expect(menuItems().map((el) => el.textContent)).toEqual(['All bonus games', 'Match Four', 'Dots and Boxes', 'Wari', 'Minefield', 'Code Breaker', 'Matching Pairs', 'Naval Battle', 'Alien Smash', 'Shut the Box', 'Random']);
+    expect(menuItems().map((el) => el.textContent)).toEqual(['All bonus games', 'Match Four', 'Dots and Boxes', 'Wari', 'Minefield', 'Peg Solitaire', 'Code Breaker', 'Naval Battle', 'Alien Smash', 'Matching Pairs', 'Random']);
     expect(item('Wari').getAttribute('aria-current')).toBe('page');
 
     // No way back to the main cabinet's games from here.

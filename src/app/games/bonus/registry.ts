@@ -1,5 +1,5 @@
 import type { Sprite } from '../sprites.js';
-import { CODE_BREAKER_ICON, DOTS_AND_BOXES_ICON, MINEFIELD_ICON, NAVAL_BATTLE_ICON, MATCH_FOUR_ICON, MATCHING_PAIRS_ICON, SHUT_THE_BOX_ICON, WARI_ICON, ALIEN_SMASH_ICON } from './icons.js';
+import { CODE_BREAKER_ICON, DOTS_AND_BOXES_ICON, MINEFIELD_ICON, NAVAL_BATTLE_ICON, MATCH_FOUR_ICON, MATCHING_PAIRS_ICON, PEG_SOLITAIRE_ICON, WARI_ICON, ALIEN_SMASH_ICON } from './icons.js';
 import type { BonusGameDefinition } from './bonus-game.js';
 
 // The bonus cabinet's games, in hub order: the one list its routes, cards and menu are built from.
@@ -33,16 +33,16 @@ export const BONUS_GAMES = [
     load: () => import('./minefield/minefield.js').then((m) => m.minefieldGame),
   },
   {
+    id: 'peg-solitaire',
+    title: 'Peg Solitaire',
+    icon: PEG_SOLITAIRE_ICON,
+    load: () => import('./peg-solitaire/peg-solitaire.js').then((m) => m.pegSolitaireGame),
+  },
+  {
     id: 'code-breaker',
     title: 'Code Breaker',
     icon: CODE_BREAKER_ICON,
     load: () => import('./code-breaker/code-breaker.js').then((m) => m.codeBreakerGame),
-  },
-  {
-    id: 'matching-pairs',
-    title: 'Matching Pairs',
-    icon: MATCHING_PAIRS_ICON,
-    load: () => import('./matching-pairs/matching-pairs.js').then((m) => m.matchingPairsGame),
   },
   {
     id: 'naval-battle',
@@ -57,16 +57,17 @@ export const BONUS_GAMES = [
     load: () => import('./alien-smash/alien-smash.js').then((m) => m.alienSmashGame),
   },
   {
-    id: 'shut-the-box',
-    title: 'Shut the Box',
-    icon: SHUT_THE_BOX_ICON,
-    load: () => import('./shut-the-box/shut-the-box.js').then((m) => m.shutTheBoxGame),
+    id: 'matching-pairs',
+    title: 'Matching Pairs',
+    icon: MATCHING_PAIRS_ICON,
+    load: () => import('./matching-pairs/matching-pairs.js').then((m) => m.matchingPairsGame),
   },
 ] as const satisfies readonly { id: string; title: string; cardTitle?: string; icon: Sprite; load: () => Promise<BonusGameDefinition> }[];
 
 // Games taken out of the cabinet: their code is kept, but no route, card or menu leads to them.
 export const RETIRED_GAMES = [
   { id: 'noughts-and-crosses', title: 'Noughts & Crosses' },
+  { id: 'shut-the-box', title: 'Shut the Box' },
 ] as const satisfies readonly { id: string; title: string }[];
 
 export type BonusGameId = typeof BONUS_GAMES[number]['id'] | typeof RETIRED_GAMES[number]['id'];
