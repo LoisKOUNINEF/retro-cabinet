@@ -1,6 +1,6 @@
 import {
   applyFields, cryptoRandom, cellAt, emptyGrid, levelFrom, levelOption, pick, pickFields, setCell,
-  type GridGame, type GameDefinition, type Grid, type MouseButton, type Random, type Snapshot, type TouchLayout, type KeyHint,
+  type GridGame, type GameDefinition, type Grid, type MouseButton, type MouseWheel, type Random, type Snapshot, type TouchLayout, type KeyHint,
 } from '../game.js';
 import { KINDS, TETROMINOES, type Shape, type TetrominoKind } from './tetrominoes.js';
 
@@ -64,7 +64,7 @@ export class FallingBlocks implements GridGame {
     { action: 'Rotate', codes: ['ArrowUp', 'KeyE'] },
     { action: 'Rotate back', codes: ['KeyQ'] },
   ];
-  readonly mouseHint = 'Mouse: move, left click to rotate, right click to drop';
+  readonly mouseHint = 'Mouse: move, left click or wheel up to rotate, right click or wheel down to drop';
   // Held, the right button keeps dropping, as ↓ does.
   readonly mouseRepeat = { button: 'right' as const, ms: REPEAT_MS };
 
@@ -161,6 +161,11 @@ export class FallingBlocks implements GridGame {
   // Left click rotates clockwise, as ↑ does; right click drops a row, as ↓ does.
   handleMouseDown(button: MouseButton): void {
     this.handleKey(button === 'left' ? 'ArrowUp' : 'ArrowDown');
+  }
+
+  // Wheel up rotates, as a left click does; wheel down drops a row, as a right click does.
+  handleMouseWheel(direction: MouseWheel): void {
+    this.handleKey(direction === 'up' ? 'ArrowUp' : 'ArrowDown');
   }
 
   cells(): Grid {

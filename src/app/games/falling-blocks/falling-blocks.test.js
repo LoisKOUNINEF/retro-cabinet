@@ -351,6 +351,17 @@ describe('Falling Blocks', () => {
     expect(game.board[17][4]).toBe('blocks-I');
   });
 
+  it('mouse: rotates on wheel up, as a left click does, and drops a row on wheel down', () => {
+    const game = new FallingBlocks({ random: alwaysI });
+
+    const shape = game.piece.shape;
+    game.handleMouseWheel('up');
+    expect(game.piece.shape).toEqual(rotate(shape, true));
+
+    game.handleMouseWheel('down');
+    expect(game.piece.y).toBe(1);
+  });
+
   it('mouse: does nothing while lines flash or the curtain falls', () => {
     const game = new FallingBlocks({ random: alwaysI });
     const shape = game.piece.shape;
@@ -360,6 +371,8 @@ describe('Falling Blocks', () => {
       game.handleMouseMove(0);
       game.handleMouseDown('left');
       game.handleMouseDown('right');
+      game.handleMouseWheel('up');
+      game.handleMouseWheel('down');
       expect(game.piece.x).toBe(3);
       expect(game.piece.y).toBe(0);
       expect(game.piece.shape).toBe(shape);

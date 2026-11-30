@@ -905,6 +905,70 @@ describe('GameView', () => {
     getContext.restore();
   });
 
+  const wheelOnBoard = (deltaY, { deltaX = 0, ctrlKey = false, inverted } = {}) => {
+    const event = new window.WheelEvent('wheel', { deltaY, deltaX, ctrlKey, bubbles: true, cancelable: true });
+    // Safari's flag for natural scrolling, which jsdom doesn't have.
+    if (inverted !== undefined) Object.defineProperty(event, 'webkitDirectionInvertedFromDevice', { value: inverted });
+    $('.game-board').dispatchEvent(event);
+    return event;
+  };
+
+  it('mouse: rotates on wheel up and drops a row on wheel down, only while playing', () => {
+    const game = fallingBlocks();
+    const shape = game.piece.shape;
+
+    const paused = wheelOnBoard(-100);
+    expect(paused.defaultPrevented).toBeFalsy();
+    expect(game.piece.shape).toBe(shape);
+
+    press('Space');
+    const up = wheelOnBoard(-100);
+    expect(up.defaultPrevented).toBeTruthy();
+    expect(game.piece.shape).not.toBe(shape);
+
+    const y = game.piece.y;
+    expect(wheelOnBoard(100).defaultPrevented).toBeTruthy();
+    expect(game.piece.y).toBe(y + 1);
+  });
+
+  it('mouse: takes one wheel step per 60ms in one direction, still keeping the page from scrolling', () => {
+    const game = fallingBlocks();
+    press('Space');
+
+    const y = game.piece.y;
+    wheelOnBoard(100);
+    expect(wheelOnBoard(100).defaultPrevented).toBeTruthy();
+    expect(game.piece.y).toBe(y + 1);
+
+    advanceTimersByTime(60);
+    wheelOnBoard(100);
+    expect(game.piece.y).toBe(y + 2);
+
+    // A change of direction goes through at once.
+    const shape = game.piece.shape;
+    wheelOnBoard(-100);
+    expect(game.piece.shape).not.toBe(shape);
+  });
+
+  it('mouse: flips the wheel under Safari natural scrolling, and leaves zoom and sideways scrolls alone', () => {
+    const game = fallingBlocks();
+    press('Space');
+    const shape = game.piece.shape;
+    const y = game.piece.y;
+
+    // Finger away, flipped by the system: a scroll down that is a wheel up.
+    wheelOnBoard(100, { inverted: true });
+    expect(game.piece.shape).not.toBe(shape);
+    expect(game.piece.y).toBe(y);
+
+    advanceTimersByTime(60);
+    const zoom = wheelOnBoard(100, { ctrlKey: true });
+    const sideways = wheelOnBoard(10, { deltaX: 50 });
+    expect(zoom.defaultPrevented).toBeFalsy();
+    expect(sideways.defaultPrevented).toBeFalsy();
+    expect(game.piece.y).toBe(y);
+  });
+
   it('mouse: ignores touch on the board, and the middle button', () => {
     const game = fallingBlocks();
     press('Space');
@@ -940,7 +1004,7 @@ describe('GameView', () => {
     resetKeyLabels();
     fallingBlocks();
     await flushPromises();
-    expect(controlLines()).toEqual(['Move: ← → ↓', 'Rotate: ↑ or E', 'Rotate back: Q', 'Mouse: move, left click to rotate, right click to drop']);
+    expect(controlLines()).toEqual(['Move: ← → ↓', 'Rotate: ↑ or E', 'Rotate back: Q', 'Mouse: move, left click or wheel up to rotate, right click or wheel down to drop']);
     view.onExit();
     view.destroy();
 
