@@ -69,6 +69,8 @@ const templateFn = (config: NavalBattleBoardConfig) => html`__TEMPLATE_PLACEHOLD
 export class NavalBattleBoardComponent extends UpdatableComponent<NavalBattleBoardConfig> {
   // When the wheel last turned the ship.
   private _lastWheel = 0;
+  // In battle on phones, the player's grid is shown instead of the enemy's.
+  private _showOwn = false;
 
   constructor(
     mountTarget: HTMLElement,
@@ -136,6 +138,9 @@ export class NavalBattleBoardComponent extends UpdatableComponent<NavalBattleBoa
   // a trackpad sends many wheel events) instead of scrolling the page.
   protected override onAfterRender(): void {
     super.onAfterRender();
+    // A new round starts on the enemy's waters.
+    if (this.config.phase === 'placing') this._showOwn = false;
+    this.paintSwap();
     const grid = this.element.querySelector('.naval__sea--own .naval__grid');
     if (!grid || this.config.phase !== 'placing') return;
     const onWheel = (event: Event) => {
@@ -151,5 +156,18 @@ export class NavalBattleBoardComponent extends UpdatableComponent<NavalBattleBoa
 
   protected _action(action: string): void {
     this.onSelect(0, action);
+  }
+
+  // Phones show one grid in battle: the swap button trades the enemy's for the player's and back.
+  protected _swap(): void {
+    this._showOwn = !this._showOwn;
+    this.paintSwap();
+  }
+
+  // Patched in place, not re-rendered: the button keeps the focus.
+  private paintSwap(): void {
+    this.element.querySelector('.naval')?.classList.toggle('naval--show-own', this._showOwn);
+    const swap = this.element.querySelector('.naval__swap');
+    if (swap) swap.textContent = this._showOwn ? 'Show enemy waters' : 'Show your fleet';
   }
 }

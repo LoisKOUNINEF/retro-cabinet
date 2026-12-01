@@ -43,6 +43,16 @@ describe('BonusGameView (Naval Battle)', () => {
     expect($$('.naval__sea--own .naval__cell--hit, .naval__sea--own .naval__cell--miss').length).toBe(1);
   });
 
+  it("keeps the player's grid shown on phones while the AI answers", () => {
+    open();
+    action('random').click();
+    action('start').click();
+    $('.naval__swap').click();
+    enemy(0).click();
+    advanceTimersByTime(AI_DELAY_MS);
+    expect($('.naval').classList.contains('naval--show-own')).toBe(true);
+  });
+
   it('tallies a won round, with its shots', () => {
     PersistenceService.getInstance().saveSettings('naval-battle', { turns: 'again' });
     open();

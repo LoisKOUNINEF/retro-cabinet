@@ -118,4 +118,28 @@ describe('NavalBattleBoardComponent', () => {
     board.update(config({ phase: 'battle', preview: null, locked: true }));
     expect($$('.naval__sea--enemy .naval__cell').every((button) => button.disabled)).toBeTruthy();
   });
+  it('swaps the grid shown on phones in battle, keeping the choice until a new round', () => {
+    expect($('.naval__swap')).toBeFalsy();
+    const battle = { phase: 'battle', preview: null, ownShots: Array(100).fill(null) };
+    board.update(config(battle));
+    const swap = $('.naval__swap');
+    expect($('.naval').classList.contains('naval--show-own')).toBe(false);
+    expect(swap.textContent).toBe('Show your fleet');
+    swap.focus();
+    swap.click();
+    expect($('.naval').classList.contains('naval--show-own')).toBe(true);
+    expect($('.naval__swap')).toBe(swap);
+    expect(swap.textContent).toBe('Show enemy waters');
+    expect(document.activeElement).toBe(swap);
+    const ownShots = Array(100).fill(null);
+    ownShots[0] = 'hit';
+    board.update(config({ ...battle, ownShots, lastShot: { side: 'ai', cell: 0 } }));
+    expect($('.naval').classList.contains('naval--show-own')).toBe(true);
+    expect($('.naval__swap').textContent).toBe('Show enemy waters');
+    expect(document.activeElement).toBe($('.naval__swap'));
+    board.update(config());
+    board.update(config(battle));
+    expect($('.naval').classList.contains('naval--show-own')).toBe(false);
+    expect($('.naval__swap').textContent).toBe('Show your fleet');
+  });
 });

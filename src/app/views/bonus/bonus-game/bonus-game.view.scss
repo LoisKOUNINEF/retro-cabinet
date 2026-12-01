@@ -18,7 +18,8 @@
   .bonus-game--wari,
   .bonus-game--code-breaker,
   .bonus-game--minefield,
-  .bonus-game--matching-pairs {
+  .bonus-game--matching-pairs,
+  .bonus-game--naval-battle {
     .game__stage {
       --stage-height: calc(100dvh - var(--header-height) - var(--gap) - 2 * var(--stage-padding));
     }

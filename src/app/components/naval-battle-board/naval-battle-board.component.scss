@@ -16,9 +16,33 @@
     --cell: min(calc(var(--stage-width, 100vw) / 12), calc((var(--stage-height, 100vh) - 9rem) / 11), 2.4rem);
   }
 
-  // Phones: the grids one under the other.
+  // Phones: one grid at a time in battle (the swap button trades them), as tall as the stage allows.
   @include mixins.respond-to(medium) {
-    --cell: min(calc(var(--stage-width, 100vw) / 11.5), 2.2rem);
+    --cell: min(calc(var(--stage-width, 100vw) / 11.5), calc((var(--stage-height, 100vh) - 9rem) / 11), 2.2rem);
+    gap: 0.75rem;
+
+    &--battle {
+      --cell: min(calc(var(--stage-width, 100vw) / 11.5), calc((var(--stage-height, 100vh) - 11rem) / 11), 2.2rem);
+    }
+  }
+}
+
+// Phones only.
+.naval__swap {
+  display: none;
+}
+
+@include mixins.respond-to(medium) {
+  .naval--battle {
+    .naval__swap {
+      display: block;
+    }
+
+    // The hidden grid's section keeps its title and its ships, afloat or sunk.
+    &:not(.naval--show-own) .naval__sea--own .naval__chart,
+    &.naval--show-own .naval__sea--enemy .naval__chart {
+      display: none;
+    }
   }
 }
 
