@@ -19,7 +19,7 @@ export async function showRewardBanner(achievement: Achievement): Promise<void> 
 // The bonus games found by the player: a toast in the bottom-right corner, as an achievement.
 export async function showExplorerToast(): Promise<void> {
   const { notify } = await import('a11y-elements/overlays/snackbar');
-  notify(`Achievement unlocked: ${ACHIEVEMENT_TEXT.explorer.name}`, { type: 'success', position: 'bottom', duration: TOAST_DURATION });
+  notify(`Achievement unlocked: ${ACHIEVEMENT_TEXT.explorer.name}`, { type: 'success', position: 'bottom-right', duration: TOAST_DURATION });
 }
 
 // On every bonus page (hub or game): reaching it before earning it grants the reward.
