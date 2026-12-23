@@ -13,6 +13,9 @@ backup_database() {
     return 0
   fi
 
+  # rollback.sh compares with these to know whether this deployment ran migrations
+  "$script_dir/../db-backup/migration-tasks.sh" > ".last-migrations-$SERVICE_NAME-$STACK_NAME" || return 1
+
   # without a fresh backup, a rollback would restore an older one
   if ! "$script_dir/../db-backup/backup.sh"; then
     echo "ERROR: Database backup failed, aborting $SERVICE_NAME-$STACK_NAME deployment." >&2

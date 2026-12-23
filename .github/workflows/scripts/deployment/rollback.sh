@@ -39,13 +39,26 @@ deploy_previous() {
   docker stack deploy --with-registry-auth -c "$SERVICE_NAME"-"$STACK_NAME".yml "$APP_LOWER"-"$STACK_NAME"
 }
 
-# DB=postgres: restores the backup deploy.sh made before this deployment (undoes its migrations)
+# Whether the migrations service got a new task since deploy.sh listed them
+migrations_ran() {
+  # Swarm creates the tasks shortly after the deploy command returns
+  sleep 5
+  "$1/../db-backup/migration-tasks.sh" | grep -qvxF -f ".last-migrations-$SERVICE_NAME-$STACK_NAME"
+}
+
+# DB=postgres: undoes this deployment's migrations with the backup deploy.sh made before it.
+# Without migrations, restoring would only lose what was written since.
 restore_database() {
   local script_dir="$1"
   local marker=".last-backup-$SERVICE_NAME-$STACK_NAME"
 
   if [ ! -f "$marker" ]; then
     echo "No backup made before this deployment, skipping database restore." >&2
+    return
+  fi
+
+  if ! migrations_ran "$script_dir"; then
+    echo "No migrations ran in this deployment, leaving the database as it is (backup: $(cat "$marker"))." >&2
     return
   fi
 
@@ -57,7 +70,7 @@ restore_database() {
 rollback() {
   local script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-  echo "Stack $STACK_NAME failed to become healthy. The "$SERVICE_NAME"-"$STACK_NAME" live version for "$PROJECT_LOWER" will be rolled back to previous stable version." >&2
+  echo "Stack $STACK_NAME failed to deploy or to become healthy. The "$SERVICE_NAME"-"$STACK_NAME" live version for "$PROJECT_LOWER" will be rolled back to previous stable version." >&2
   echo "WARNING: Failed to deploy new $STACK_NAME version!" >&2
 
   if [ "$DB" = "postgres" ]; then

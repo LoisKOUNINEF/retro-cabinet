@@ -17,7 +17,7 @@ services:
       replicas: 1
       update_config:
         parallelism: 1
-        order: stop-first
+        order: start-first
       restart_policy:
         condition: on-failure
         delay: 5s
@@ -25,6 +25,7 @@ services:
         window: 120s
       labels:
         - "traefik.enable=true"
+        - "traefik.swarm.lbswarm=true"
         - "traefik.http.routers.${APP_LOWER}-${STACK_NAME}.rule=(Host(`${DOMAIN_NAME}`) || Host(`www.${DOMAIN_NAME}`)) && PathPrefix(`/`)"
         - "traefik.http.routers.${APP_LOWER}-${STACK_NAME}.entrypoints=websecure"
         - "traefik.http.routers.${APP_LOWER}-${STACK_NAME}.tls.certresolver=letsencrypt"
@@ -32,8 +33,6 @@ services:
         - "traefik.http.middlewares.hsts-header.headers.stsSeconds=31536000"
         - "traefik.http.middlewares.hsts-header.headers.stsIncludeSubdomains=true"
         - "traefik.http.middlewares.hsts-header.headers.stsPreload=true"
-        # www.<domain> is only served to redirect it (301) to <domain>, so pages exist on one host.
-        # "$$" escapes "$" from docker stack's interpolation, so Traefik gets its capture groups as "$" + "{1}".
         - "traefik.http.middlewares.${APP_LOWER}-${STACK_NAME}-www.redirectregex.regex=^https://www\\.([^/]+)/(.*)"
         - "traefik.http.middlewares.${APP_LOWER}-${STACK_NAME}-www.redirectregex.replacement=https://$${1}/$${2}"
         - "traefik.http.middlewares.${APP_LOWER}-${STACK_NAME}-www.redirectregex.permanent=true"

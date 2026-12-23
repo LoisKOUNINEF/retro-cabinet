@@ -5,6 +5,10 @@ on:
     branches:
       - main
 
+concurrency:
+  group: deploy-${{ github.workflow }}
+  cancel-in-progress: false
+
 jobs:
   build-and-publish:
     runs-on: ubuntu-24.04
@@ -15,15 +19,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Ensure tag is on main
-        run: |
-          if [ "$(git branch --contains $GITHUB_SHA | grep 'main')" = "" ]; then
-            echo "❌ Tag is not on main. Aborting arcade deployment."
-            exit 1
-          fi
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -69,11 +64,6 @@ jobs:
           GITHUB_SHA: ${{ github.sha }}
 
   deploy:
-    # one deploy per app and stack at a time (a newer push replaces a pending one),
-    # the VPS lock in the deploy step serializes the other apps
-    concurrency:
-      group: deploy-${{ github.workflow }}
-      cancel-in-progress: false
     needs: build-and-publish
     runs-on: ubuntu-24.04
     env:
@@ -155,10 +145,10 @@ jobs:
           script: |
             cd $PROJECT_LOWER
             chmod -R +x scripts/deployment/*.sh
-            # serializes the deploys of every app on the VPS (they share ~/.docker/config.json)
             flock -w 600 ~/.deploy.lock ./scripts/deployment/deploy.sh
 
   delete-old-images:
+    needs: deploy
     runs-on: ubuntu-24.04
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true

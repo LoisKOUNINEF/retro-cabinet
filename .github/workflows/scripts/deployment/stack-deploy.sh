@@ -48,7 +48,11 @@ stack_deploy() {
     exit 1
   fi
 
-  deploy_stack
+  # it can fail halfway, with some services already updated
+  if ! deploy_stack; then
+    "$script_dir/rollback.sh"
+    exit 1
+  fi
 }
 
 stack_deploy

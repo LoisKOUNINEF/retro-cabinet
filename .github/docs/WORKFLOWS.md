@@ -16,7 +16,15 @@
 
 - VPS prerequisites: Docker Swarm initialised, Traefik running on the external `traefik-public` overlay network with a `letsencrypt` cert resolver and a `websecure` entrypoint. Each app's container must answer `GET /health` on its port (Swarm healthcheck, `wget` inside the container). `flock` (util-linux, installed on Ubuntu).
 
-- Deploys are queued: one at a time per app and stack (`concurrency` group, a newer push replaces a pending one), and one at a time on the VPS across all apps and repos (`flock ~/.deploy.lock` around `deploy.sh`, as they share `~/.docker/config.json`).
+- Deploys are queued:
+    - Per workflow (`concurrency` group): a push waits for the whole previous run, build included, so an older version can't be deployed after a newer one. When several pushes wait, only the newest runs. In the production workflow of the staging pipeline, which builds nothing, only the `deploy` job is queued.
+    - On the VPS, one at a time across all apps and repos: `flock ~/.deploy.lock` around `deploy.sh`, as they share `~/.docker/config.json`.
+
+- Updates (`update_config.order` in the stack files):
+    - Frontend and client containers use `start-first`: the new container must be healthy before the old one stops. `traefik.swarm.lbswarm=true` makes Traefik send requests to the Swarm service, and Docker picks the container: otherwise Traefik only notices the new container at its next refresh (every 15s by default). Needs Traefik 3.2.2 or later.
+    - Servers use `stop-first`, so two versions never use the same database at once: expect a short interruption.
+
+- `www.<domain>` is only served to redirect it (301) to `<domain>`, so pages exist on one host. In the redirect labels, `$$` escapes `$` from docker stack's interpolation: Traefik gets its capture groups as `${1}`.
 
 ## Naming
 
@@ -80,7 +88,7 @@ Uploads only the stack file: it runs the deployment scripts uploaded by the last
 * Copy image tags from `<service>-staging.yml` file.
     * *Known limitation*: these are the images **currently deployed on staging**, not necessarily the ones built from the merged commit (e.g. after a staging rollback, or a push to `staging` after the merge). Check the staging deployment before merging.
 * Deploy ( Docker Swarm / Traefik )
-* Removes old images of the service (keep newest N) from ghcr.io.
+* Removes old images of the service (keep newest N) from ghcr.io, only if the deploy succeeded.
 * Stop staging instance, only if the production deploy succeeded
 
 `recreate-staging.yml` — a **separate** workflow, not a step of the production workflow above — resets the `staging` branch to `main`. It's triggered via `workflow_run` once one of the listed `"CI/CD <Service> production"` workflows **succeeds** on `main`. It fast-forwards `staging` (merge commits), or resets it when it has the same content as `main` (squash/rebase merges). It fails and leaves `staging` alone when it has changes `main` doesn't have, e.g. commits pushed after the merge.
@@ -93,7 +101,7 @@ Uploads only the stack file: it runs the deployment scripts uploaded by the last
 * Copy generated YAML file to VPS
 * Pull app's image
 * Deploy ( Docker Swarm / Traefik )
-* Removes old images of the service (keep newest N) from ghcr.io.
+* Removes old images of the service (keep newest N) from ghcr.io, only if the deploy succeeded.
 
 ## Deployment scripts (Ubuntu server)
 
@@ -102,7 +110,7 @@ Uploads only the stack file: it runs the deployment scripts uploaded by the last
 - deploy.sh
 
 Top-level orchestrator: calls `stack-deploy.sh`, then `healthcheck.sh`, then `post-job.sh` in sequence. Exits 1 (failing the job) if `stack-deploy.sh` or `healthcheck.sh` fails.                  
-With `DB=postgres`, first backs up the database (`db-backup/backup.sh`) if its `postgres` service is running (skipped on a first deployment). A failed backup aborts the deployment, as a rollback would otherwise restore an older backup.
+With `DB=postgres`, first backs up the database (`db-backup/backup.sh`) if its `postgres` service is running (skipped on a first deployment). A failed backup aborts the deployment, as a rollback could otherwise restore an older backup.
 
 - docker-login.sh
 
@@ -116,7 +124,8 @@ Logs out of ghcr.io, called by `post-job.sh`, `rollback.sh`, and `stack-deploy.s
 - stack-deploy.sh
 
 Moves the current .yml to `prev-<service>-<stack>.yml` (if any) and the new one in place, then pulls the images and deploys the stack YAML (Docker Swarm, `--with-registry-auth`).                  
-If the pull fails, restores the previous .yml files, logs out and exits 1 **before** deploying (no rollback).
+If the pull fails, restores the previous .yml files, logs out and exits 1 **before** deploying (no rollback).                  
+If `docker stack deploy` fails, calls `rollback.sh` and exits 1: some services may already be updated.
 
 - replace-placeholders.sh
 
@@ -135,8 +144,9 @@ Calls `rollback.sh` and exits 1 when the migrations failed or an update is pause
 
 - rollback.sh
 
-Called by `healthcheck.sh`.                  
-With `DB=postgres`, restores the backup made by `deploy.sh` for this deployment (path in `.last-backup-<service>-<stack>`), undoing its migrations. A failed restore is logged and the rollback continues.                  
+Called by `healthcheck.sh`, and by `stack-deploy.sh` when `docker stack deploy` fails.                  
+With `DB=postgres`, restores the backup made by `deploy.sh` for this deployment (path in `.last-backup-<service>-<stack>`), undoing its migrations: what was written since that backup is lost. A failed restore is logged and the rollback continues.                  
+When the `-migrations` service got no new task in this deployment (or the app has none), the database is left as it is. Migrations run by the server itself, on startup, aren't seen and so aren't undone: use the generator's `--migrations-cmd`, or restore the backup manually (`restore.sh`).                  
 Archives .yml file associated with failed deployment in `failed/` folder, with timestamps. Removes the oldest archived files.             
 Renames `prev-"$SERVICE_NAME"-"$STACK_NAME".yml` to `"$SERVICE_NAME"-"$STACK_NAME".yml`. Deploys the previous version with it.                  
 On a first deployment (no `prev-` file), removes the failed stack instead.                  
@@ -166,6 +176,10 @@ Scales the `-server` service to `SERVER_REPLICAS`.
 - backup.sh
 
 `pg_dump` of the stack's database, gzipped and encrypted with `ENCRYPTION_PASSWORD` (AES-256-CBC, PBKDF2) into `$BACKUP_DIR` (default `/backups`, must be writable by the SSH user), as `<APP_SNAKE>_<stack>_backup_<timestamp>.sql.gz.enc`. Backups of the stack older than 7 days are deleted (backups named `<db name>_backup_*`, by older versions of the kit, are left: delete them manually). The passwords are passed through the environment, never as command arguments (visible in `ps`). Writes the backup path to `.last-backup-<service>-<stack>`.
+
+- migration-tasks.sh
+
+Prints the task ids of the `-migrations` service, one per run. `deploy.sh` saves them in `.last-migrations-<service>-<stack>` before deploying, and `rollback.sh` looks for a new one.
 
 - restore.sh
 
