@@ -9,6 +9,8 @@ export class GameLoop {
   private _timer: ReturnType<typeof setTimeout> | null = null;
   private _frame: number | null = null;
   private _lastTick = 0;
+  // The wait before a grid game's next tick.
+  private _delay = 0;
 
   constructor(
     private readonly game: Game,
@@ -37,9 +39,21 @@ export class GameLoop {
     else this.start();
   }
 
+  // After an input: when it changed the game's speed (a piece dropped by hand completes a line,
+  // and it flashes), the new wait starts now instead of after the rest of the old one.
+  syncSpeed(): void {
+    if (this._timer === null || this.game.kind === 'canvas' || this.game.speed() === this._delay) return;
+    this.pause();
+    this.start();
+  }
+
   private schedule(): void {
-    if (this.game.kind === 'canvas') this._frame = requestAnimationFrame(() => this.step());
-    else this._timer = setTimeout(() => this.step(), this.game.speed());
+    if (this.game.kind === 'canvas') {
+      this._frame = requestAnimationFrame(() => this.step());
+      return;
+    }
+    this._delay = this.game.speed();
+    this._timer = setTimeout(() => this.step(), this._delay);
   }
 
   private step(): void {

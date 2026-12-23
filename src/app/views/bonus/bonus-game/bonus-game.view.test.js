@@ -370,4 +370,42 @@ describe('BonusGameView', () => {
     expect($('.game__layout > .game__panel')).toBeTruthy();
     expect($('a11y-drawer')).toBeFalsy();
   });
+
+  // A click as browsers send it: the button takes the focus, then the click says what made it ('' for a key).
+  const clickWith = (pointerType, button) => {
+    button.focus();
+    button.dispatchEvent(new window.PointerEvent('click', { pointerType, bubbles: true, cancelable: true }));
+  };
+
+  it('gives Enter back to the cursor after a mouse click on the board, New round or the header\'s New', () => {
+    open();
+    [() => pit(0), () => $('.game__toggle'), () => $('.game__header-new')].forEach((button) => {
+      clickWith('mouse', button());
+      expect(document.activeElement).toBe(document.body);
+      advanceTimersByTime(AI_DELAY_MS + 12 * SOW_MS);
+    });
+  });
+
+  it('leaves the focus on a button clicked with a key or a finger, or outside the board', () => {
+    open();
+    clickWith('', $('.game__toggle'));
+    expect(document.activeElement).toBe($('.game__toggle'));
+    clickWith('touch', $('.game__toggle'));
+    expect(document.activeElement).toBe($('.game__toggle'));
+    clickWith('mouse', $('.game__panel select'));
+    expect(document.activeElement).toBe($('.game__panel select'));
+  });
+
+  it('leaves the keys to the HUD drawer while it is open', () => {
+    const phone = stubPhone();
+    open();
+    $('.game__hud-toggle').click();
+    press('Digit1');
+    expect(status()).toBe('Your turn: pick a pit.');
+
+    $('#game-hud').open = false;
+    press('Digit1');
+    expect(status()).toBe('Sowing…');
+    phone.restore();
+  });
 });

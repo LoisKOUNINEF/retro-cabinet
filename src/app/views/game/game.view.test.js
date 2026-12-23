@@ -1,6 +1,6 @@
 import { GameView } from '#root/dist/src/app/views/game/game.view.js';
 import { Snake } from '#root/dist/src/app/games/snake/snake.js';
-import { FallingBlocks } from '#root/dist/src/app/games/falling-blocks/falling-blocks.js';
+import { FLASH_MS, FallingBlocks } from '#root/dist/src/app/games/falling-blocks/falling-blocks.js';
 import { mazeChaseGame } from '#root/dist/src/app/games/maze-chase/maze-chase.js';
 import { frogCrossingGame } from '#root/dist/src/app/games/frog-crossing/frog-crossing.js';
 import { BrickBreaker, brickBreakerGame } from '#root/dist/src/app/games/brick-breaker/brick-breaker.js';
@@ -892,8 +892,8 @@ describe('GameView', () => {
   // jsdom lays nothing out: the Falling Blocks board (10 × 18) gets 10px cells.
   const mouseOnBoard = (type, { x = 0, y = 0, button = 0, pointerType = 'mouse' } = {}) =>
     $('.game-board').dispatchEvent(new window.PointerEvent(type, { clientX: x, clientY: y, button, pointerType, bubbles: true, cancelable: true }));
-  const fallingBlocks = () => {
-    const game = new FallingBlocks({ random: () => 0 });
+  const fallingBlocks = (random = () => 0) => {
+    const game = new FallingBlocks({ random });
     view = new GameView(definitionOf(game));
     view.render();
     view.onEnter();
@@ -921,6 +921,42 @@ describe('GameView', () => {
     const y = game.piece.y;
     mouseOnBoard('pointerdown', { button: 2 });
     expect(game.piece.y).toBe(y + 1);
+  });
+
+  // An O piece about to complete the bottom line, 300 ms into its wait to fall.
+  const openAlmostCleared = () => {
+    const game = fallingBlocks(() => 3 / 7);
+    game.board[17] = game.board[17].map((_, x) => (x === 3 || x === 4 ? null : 'blocks-Z'));
+    while (game.piece.y < 15) game.tick();
+    press('Space');
+    advanceTimersByTime(300);
+    return game;
+  };
+
+  [
+    ['↓', () => press('ArrowDown')],
+    ['the right button', () => { mouseOnBoard('pointerdown', { button: 2 }); mouseOnBoard('pointerup', { button: 2 }); }],
+  ].forEach(([name, drop]) => {
+    it(`flashes a line for its full time when the piece is dropped with ${name}`, () => {
+      const game = openAlmostCleared();
+      while (game.phase === 'falling') drop();
+      expect(game.phase).toBe('clearing');
+
+      advanceTimersByTime(FLASH_MS - 1);
+      expect(game.phase).toBe('clearing');
+      advanceTimersByTime(1);
+      expect(game.phase).toBe('falling');
+    });
+  });
+
+  it('does not delay the fall when the piece is moved', () => {
+    const game = fallingBlocks();
+    press('Space');
+    advanceTimersByTime(game.speed() - 100);
+    press('ArrowLeft');
+    expect(game.piece.y).toBe(0);
+    advanceTimersByTime(101);
+    expect(game.piece.y).toBe(1);
   });
 
   it('mouse: keeps dropping while the right button is held, as a held ↓ does', () => {
@@ -1411,5 +1447,65 @@ describe('GameView', () => {
     expect($('.game__back').getAttribute('aria-controls')).toBe('game-menu');
     view.destroy();
     expect($('a11y-dropdown')).toBeFalsy();
+  });
+
+  // A key as browsers send it, with its modifiers or as a repeat: true when its default was prevented.
+  const keydown = (code, init = {}) => {
+    const event = new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true, ...init });
+    document.body.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  const openSnake = () => {
+    const game = new Snake({ random: () => 0 });
+    view = new GameView(definitionOf(game));
+    view.render();
+    view.onEnter();
+    return game;
+  };
+  const statusText = () => $('.game__status').textContent;
+
+  it('leaves Ctrl, Cmd and Alt shortcuts to the browser, but not Shift', () => {
+    openSnake();
+    ['ctrlKey', 'metaKey', 'altKey'].forEach((modifier) => {
+      expect(keydown('Space', { [modifier]: true })).toBe(false);
+      expect(statusText()).toBe('Press Space to start');
+    });
+    expect(keydown('Space', { shiftKey: true })).toBe(true);
+    expect(statusText()).toContain('Playing');
+    expect(keydown('ArrowLeft', { altKey: true })).toBe(false);
+  });
+
+  it('starts or pauses once while Space is held', () => {
+    openSnake();
+    keydown('Space');
+    expect(keydown('Space', { repeat: true })).toBe(true);
+    expect(statusText()).toContain('Playing');
+  });
+
+  it('leaves the keys to the HUD drawer while it is open', () => {
+    const phone = stubPhone();
+    openSnake();
+    $('.game__hud-toggle').click();
+    expect(keydown('Space')).toBe(false);
+    expect(keydown('ArrowDown')).toBe(false);
+    expect(statusText()).toBe('Press Space to start');
+
+    $('#game-hud').open = false;
+    keydown('Space');
+    expect(statusText()).toContain('Playing');
+    phone.restore();
+  });
+
+  it('lets the arrows scroll the page unless the game runs', () => {
+    openSnake();
+    expect(keydown('ArrowDown')).toBe(false);
+    expect(keydown('ArrowDown', { repeat: true })).toBe(false);
+    keydown('Space');
+    expect(keydown('ArrowDown')).toBe(true);
+    keydown('Space');
+    // Still held from the game: no jump. Pressed again: the page's.
+    expect(keydown('ArrowDown', { repeat: true })).toBe(true);
+    expect(keydown('ArrowDown')).toBe(false);
+    expect(keydown('ArrowDown', { repeat: true })).toBe(false);
   });
 });

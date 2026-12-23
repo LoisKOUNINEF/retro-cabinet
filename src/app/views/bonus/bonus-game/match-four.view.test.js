@@ -89,4 +89,48 @@ describe('BonusGameView (Match Four)', () => {
     expect(bottom()).toBe('.......');
     expect(status()).toBe('Your turn (Red).');
   });
+
+  const keydown = (code, init = {}) => {
+    const event = new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true, ...init });
+    document.body.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  it('plays once while a key is held, but for the arrows', () => {
+    open();
+    const discs = () => $$('.m4-board__cell--red, .m4-board__cell--yellow').length;
+    keydown('Enter');
+    advanceTimersByTime(AI_DELAY_MS);
+    expect(discs()).toBe(2);
+    keydown('Enter', { repeat: true });
+    keydown('Digit1', { repeat: true });
+    // Prevented all the same: a held Space would scroll the page.
+    expect(keydown('Space', { repeat: true })).toBe(true);
+    expect(discs()).toBe(2);
+
+    const cursor = () => $$('.m4-board__column').findIndex((el) => el.className.includes('cursor'));
+    const from = cursor();
+    keydown('ArrowRight');
+    keydown('ArrowRight', { repeat: true });
+    expect(cursor()).toBe(from + 2);
+  });
+
+  it('keeps the result shown while the key that ended the round is held', () => {
+    open();
+    view._game.game.result = 'draw';
+    const over = view._game;
+    keydown('Enter', { repeat: true });
+    keydown('Space', { repeat: true });
+    expect(view._game).toBe(over);
+    keydown('Enter');
+    expect(view._game).not.toBe(over);
+  });
+
+  it('leaves browser shortcuts to the browser', () => {
+    open();
+    ['ctrlKey', 'metaKey', 'altKey'].forEach((modifier) => {
+      expect(keydown('Digit1', { [modifier]: true })).toBe(false);
+    });
+    expect(bottom()).toBe('.......');
+  });
 });

@@ -304,8 +304,8 @@ export class SpaceRocks implements CanvasGame {
       this.splitRock(rock);
       return this.loseLife();
     }
-    if (this.saucer && touches(this.saucer, this.saucerRadius(this.saucer))) {
-      this.saucer = null;
+    if (this.touchesSaucer(ship, SHIP_RADIUS)) {
+      this.removeSaucer();
       return this.loseLife();
     }
     const bullet = this.saucerBullets.find((b) => touches(b, BULLET_RADIUS));
@@ -382,10 +382,9 @@ export class SpaceRocks implements CanvasGame {
       return true;
     }
     const saucer = this.saucer;
-    if (saucer && wrappedDistance(bullet, saucer) < this.saucerRadius(saucer)) {
+    if (saucer && this.touchesSaucer(bullet)) {
       this.addScore(saucer.small ? SAUCERS.small.points : SAUCERS.large.points);
-      this.saucer = null;
-      this._saucerMs = this.nextSaucerDelay();
+      this.removeSaucer();
       return true;
     }
     return false;
@@ -413,6 +412,19 @@ export class SpaceRocks implements CanvasGame {
     return saucer.small ? SAUCERS.small.radius : SAUCERS.large.radius;
   }
 
+  // It doesn't wrap sideways: off one side of the screen, it isn't at the other.
+  private touchesSaucer(thing: Mover, radius = 0): boolean {
+    if (!this.saucer) return false;
+    const dx = this.saucer.x - thing.x;
+    const { dy } = wrappedOffset(thing, this.saucer);
+    return Math.hypot(dx, dy) < radius + this.saucerRadius(this.saucer);
+  }
+
+  private removeSaucer(): void {
+    this.saucer = null;
+    this._saucerMs = this.nextSaucerDelay();
+  }
+
   private nextSaucerDelay(): number {
     return SAUCER_MIN_MS + this.random() * (SAUCER_MAX_MS - SAUCER_MIN_MS);
   }
@@ -429,8 +441,7 @@ export class SpaceRocks implements CanvasGame {
     saucer.x += saucer.vx * seconds;
     saucer.y = wrap(saucer.y + saucer.vy * seconds, HEIGHT);
     if (saucer.x < -SAUCERS.large.radius * 2 || saucer.x > WIDTH + SAUCERS.large.radius * 2) {
-      this.saucer = null;
-      this._saucerMs = this.nextSaucerDelay();
+      this.removeSaucer();
       return;
     }
     saucer.turnMs -= dt;

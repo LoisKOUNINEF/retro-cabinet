@@ -7,11 +7,11 @@ import { PlayToggleComponent } from '../../../components/play-toggle/play-toggle
 import { ScoreTableComponent, type ScoreTableConfig } from '../../../components/score-table/score-table.component.js';
 import { StatsComponent, type StatsConfig } from '../../../components/stats/stats.component.js';
 import { isTouchDevice } from '../../../components/touch-controls/stick.js';
-import { SAVE_VERSION, cryptoRandom, pick, type Random, type Settings } from '../../../games/game.js';
+import { ARROW_CODES, SAVE_VERSION, cryptoRandom, pick, type Random, type Settings } from '../../../games/game.js';
 import { BONUS_GAMES, BONUS_PATH, bonusGamePath, bonusGameTitle } from '../../../games/bonus/registry.js';
 import type { BoardComponent, BonusGame, BonusGameDefinition } from '../../../games/bonus/bonus-game.js';
 import { PersistenceService, validSettings } from '../../../services/persistence/persistence.service.js';
-import { isControlKey } from '../../keyboard.js';
+import { isPageKey, releaseMouseFocus } from '../../keyboard.js';
 import { HudDrawer } from '../../game/hud-drawer.js';
 import type { DropdownElement } from 'a11y-elements/overlays/dropdown/element';
 
@@ -170,6 +170,8 @@ export class BonusGameView extends View {
     this._hud.afterRender(this.element);
     // A new render has a new button: the menu follows it.
     this.gamesMenu().anchorElement = this.element.querySelector<HTMLElement>('#game-menu-button');
+    this.element.addEventListener('click', releaseMouseFocus);
+    this.eventListeners.push([this.element, 'click', releaseMouseFocus as EventListener]);
     this.update();
   }
 
@@ -182,8 +184,14 @@ export class BonusGameView extends View {
   }
 
   private readonly _onKeydown = (event: KeyboardEvent): void => {
-    if (isControlKey(event)) return;
+    if (this._hud.isOpen || isPageKey(event)) return;
     const { code } = event;
+    // Held, only the arrows go on: another key would play again, or skip the result it led to.
+    if (event.repeat && !ARROW_CODES.includes(code)) {
+      // A held Space would scroll the page.
+      if (code === 'Space') event.preventDefault();
+      return;
+    }
     // Realtime games: Space starts and pauses, as in the cabinet's games.
     if (this.isRealtime && code === 'Space') {
       event.preventDefault();
@@ -194,16 +202,16 @@ export class BonusGameView extends View {
       event.preventDefault();
       return this.isRealtime ? this.togglePlay() : this.newRound();
     }
-    if (!this.isActive || !this._game.handleKey(code)) return;
-    event.preventDefault();
-    this.afterAction(true);
+    if (this.isActive && this.takeInput(() => this._game.handleKey(code))) event.preventDefault();
   };
 
   // Passed to the board once: unchanged, so its cells stay equal and are kept.
   private readonly _onSelect = (index: number, action?: string): void => {
     if (!this.isActive) return;
-    this._game.select(index, action);
-    this.afterAction(true);
+    this.takeInput(() => {
+      this._game.select(index, action);
+      return true;
+    });
   };
 
   // Window blur, hidden tab or closed page: a realtime game pauses.
@@ -296,10 +304,21 @@ export class BonusGameView extends View {
   // Every pause saves a realtime round in progress, as in the cabinet's games.
   private pause(): void {
     if (!this._running) return;
+    this.catchUp();
     this._running = false;
-    this.cancelTick();
+    this.record();
     this.save();
     this.update();
+  }
+
+  // Hands the player's input to the game, once it knows the time gone by: true when it was used.
+  // A round that ended in the meantime takes no more input, and shows its result.
+  private takeInput(input: () => boolean): boolean {
+    const wasOver = this._game.isOver;
+    this.catchUp();
+    const used = (this._game.isOver && !wasOver) || input();
+    this.afterAction(used);
+    return used;
   }
 
   // After the player (fromInput) or a tick changed the game: results, save, next tick, children.
@@ -320,21 +339,24 @@ export class BonusGameView extends View {
   }
 
   // Waits for whatever the game asks to wait for (the AI thinking...), replacing any earlier wait.
-  // The time already spent on a replaced wait is ticked first: a running clock loses none of it.
   private schedule(): void {
-    if (this._timer !== null) {
-      const waited = Date.now() - this._timerSetAt;
-      this.cancelTick();
-      if (waited > 0) this._game.tick(waited);
-    }
+    this.cancelTick();
     const delay = this._game.nextTickIn();
     if (!this._shown || !this.isActive || delay === null) return;
     this._timerSetAt = Date.now();
     this._timer = setTimeout(() => {
-      this._timer = null;
-      this._game.tick(delay);
+      this.catchUp();
       this.afterAction();
     }, delay);
+  }
+
+  // Ends the pending wait, ticking the time it really took: a running clock loses none of it.
+  private catchUp(): void {
+    if (this._timer === null) return;
+    // Never negative: Date.now() goes back when the system clock is set back.
+    const waited = Math.max(Date.now() - this._timerSetAt, 0);
+    this.cancelTick();
+    this._game.tick(waited);
   }
 
   private cancelTick(): void {

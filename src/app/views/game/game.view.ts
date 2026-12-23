@@ -9,9 +9,9 @@ import { StatsComponent, type StatsConfig } from '../../components/stats/stats.c
 import { isTouchDevice } from '../../components/touch-controls/stick.js';
 import { TouchControlsComponent } from '../../components/touch-controls/touch-controls.component.js';
 import { GameLoop } from '../../games/game-loop.js';
-import { isControlKey } from '../keyboard.js';
+import { isPageKey } from '../keyboard.js';
 import type { MouseHandlers } from '../../components/mouse.js';
-import { DEFAULT_TOUCH, SAVE_VERSION, cryptoRandom, isFireKey, pick, type Game, type GameDefinition, type GameOption, type Grid, type MouseButton, type MouseWheel, type Settings } from '../../games/game.js';
+import { ARROW_CODES, DEFAULT_TOUCH, SAVE_VERSION, cryptoRandom, isFireKey, pick, type Game, type GameDefinition, type GameOption, type Grid, type MouseButton, type MouseWheel, type Settings } from '../../games/game.js';
 import { PersistenceService, validSettings } from '../../services/persistence/persistence.service.js';
 import { GAMES, gamePath, type GameId } from '../../games/registry.js';
 import { createGamesMenu } from '../../components/games-menu/games-menu.js';
@@ -27,7 +27,6 @@ const MOUSE_FIRE = 'Mouse';
 // At most one wheel step this often in one direction: a trackpad or a free-spinning
 // wheel sends dozens of events per gesture.
 const WHEEL_STEP_MS = 60;
-const PREVENTED_KEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 
 // One view for every game: renders once, then the loop repaints the board and HUD
 // directly on each tick. Changing an option builds a new game and re-renders.
@@ -52,7 +51,7 @@ export class GameView extends View {
       this._mouseAt = { x, y };
       if (!this._loop.isRunning || !this._game.handleMouseMove) return;
       this._game.handleMouseMove(x, y);
-      this.update();
+      this.afterInput();
     },
     down: (button, x, y) => {
       this._mouseAt = { x, y };
@@ -65,7 +64,7 @@ export class GameView extends View {
         return this.release(fire);
       }
       this._game.handleMouseDown(button, x, y);
-      this.update();
+      this.afterInput();
       // A held button repeats if the game asks, as a held key does.
       const repeat = this._game.mouseRepeat;
       if (repeat?.button === button) this._mouseRepeat = setInterval(() => this.repeatMouse(button), repeat.ms);
@@ -85,7 +84,7 @@ export class GameView extends View {
       if (last?.direction === direction && now - last.at < WHEEL_STEP_MS) return true;
       this._lastWheel = { direction, at: now };
       this._game.handleMouseWheel(direction);
-      this.update();
+      this.afterInput();
       return true;
     },
   };
@@ -96,6 +95,8 @@ export class GameView extends View {
   private _mouseRepeat: ReturnType<typeof setInterval> | null = null;
   // Auto-fire on the keyboard (and mouse): the fire keys held down to cease fire.
   private readonly _fireHeld = new Set<string>();
+  // The arrows last pressed while the game ran: held on after it stops, they don't scroll the page.
+  private readonly _playedArrows = new Set<string>();
   // Phones: the HUD panel goes into a drawer; the header has play/pause.
   private readonly _hud = new HudDrawer();
   // The header's games menu, anchored to the "← Games" button of the current render.
@@ -266,9 +267,14 @@ export class GameView extends View {
   }
 
   private readonly _onKeydown = (event: KeyboardEvent): void => {
-    if (isControlKey(event)) return;
-    if (PREVENTED_KEYS.includes(event.code)) event.preventDefault();
-    if (event.code === 'Space') return this.togglePlay();
+    if (this._hud.isOpen || isPageKey(event)) return;
+    if (event.code === 'Space') {
+      event.preventDefault();
+      // Once per press, however long it's held.
+      if (!event.repeat) this.togglePlay();
+      return;
+    }
+    if (ARROW_CODES.includes(event.code) && this.claimArrow(event)) event.preventDefault();
     const fire = this.autoFireCode;
     if (fire && this.isHoldFireKey(event.code)) {
       // With auto-fire, holding a fire key holds fire (as the touch button does).
@@ -285,6 +291,13 @@ export class GameView extends View {
     }
     this.release(event.code);
   };
+
+  // The game's while it runs, else the page's: a paused game can be scrolled.
+  private claimArrow({ code, repeat }: KeyboardEvent): boolean {
+    if (this._loop.isRunning) this._playedArrows.add(code);
+    else if (!repeat) this._playedArrows.delete(code);
+    return this._playedArrows.has(code);
+  }
 
   // The key auto-fire keeps pressed, if the game has it on.
   private get autoFireCode(): string | undefined {
@@ -307,6 +320,11 @@ export class GameView extends View {
   private press(code: string): void {
     if (!this._loop.isRunning) return;
     this._game.handleKey?.(code);
+    this.afterInput();
+  }
+
+  private afterInput(): void {
+    this._loop.syncSpeed();
     this.update();
   }
 
@@ -317,7 +335,7 @@ export class GameView extends View {
   private repeatMouse(button: MouseButton): void {
     if (!this._loop.isRunning) return this.stopMouseRepeat();
     this._game.handleMouseDown?.(button, this._mouseAt.x, this._mouseAt.y);
-    this.update();
+    this.afterInput();
   }
 
   private stopMouseRepeat(): void {

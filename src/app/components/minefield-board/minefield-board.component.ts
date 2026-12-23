@@ -1,6 +1,7 @@
 import { html } from '../../../core/index.js';
 import type { CellState } from '../../games/bonus/minefield/minefield.js';
 import { UpdatableComponent } from '../updatable-component.js';
+import { LongPress } from './long-press.js';
 import { MinefieldCellComponent, type MinefieldCell } from './minefield-cell/minefield-cell.component.js';
 
 // A cell as shown: as played, then once the round is lost, the mines, the one dug and the wrong flags.
@@ -45,6 +46,7 @@ const templateFn = (state: BoardState) => html`__TEMPLATE_PLACEHOLDER__`;
 // A click digs (or flags, with the toggle on Flag); a right-click or a long press always flags.
 export class MinefieldBoardComponent extends UpdatableComponent<BoardState> {
   private _mode: MinefieldMode = 'dig';
+  private readonly _longPress = new LongPress();
 
   constructor(
     mountTarget: HTMLElement,
@@ -67,6 +69,7 @@ export class MinefieldBoardComponent extends UpdatableComponent<BoardState> {
         label: cellLabel(index, columns, view, count),
         cursor: index === cursor,
         disabled: locked,
+        longPress: this._longPress,
         onDig: this._dig,
         onFlag: this._flag,
       })),

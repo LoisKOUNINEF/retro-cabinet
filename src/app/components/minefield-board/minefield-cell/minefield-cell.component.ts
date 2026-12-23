@@ -1,6 +1,7 @@
 import { Component, html } from '../../../../core/index.js';
 import { CROSS, FLAG, MINE, QUESTION } from '../../../games/bonus/minefield/sprites.js';
 import { pixelArt } from '../../pixel-art.js';
+import type { LongPress } from '../long-press.js';
 import type { MinefieldView } from '../minefield-board.component.js';
 
 export interface MinefieldCell {
@@ -10,12 +11,11 @@ export interface MinefieldCell {
   // Under the keyboard cursor.
   cursor: boolean;
   disabled: boolean;
+  // Shared by every cell of the board.
+  longPress: LongPress;
   onDig: (index: number) => void;
   onFlag: (index: number) => void;
 }
-
-// A press held this long flags the cell, for touch screens.
-export const LONG_PRESS_MS = 450;
 
 // The catalog adds each item's index.
 type IndexedCell = MinefieldCell & { index: number };
@@ -36,10 +36,6 @@ const templateFn = (cell: IndexedCell) => html`__TEMPLATE_PLACEHOLDER__`;
 
 // One cell of MinefieldBoardComponent: a click digs it, a right-click or a long press flags it.
 export class MinefieldCellComponent extends Component<HTMLElement, IndexedCell> {
-  private _pressTimer: ReturnType<typeof setTimeout> | null = null;
-  // A long press flagged the cell: the click that ends it, or the context menu, does nothing more.
-  private _pressed = false;
-
   constructor(mountTarget: HTMLElement, cell: IndexedCell) {
     super({ templateFn, mountTarget, config: cell, props: { className: 'minefield__slot' } });
   }
@@ -48,7 +44,7 @@ export class MinefieldCellComponent extends Component<HTMLElement, IndexedCell> 
     super.onAfterRender();
     const button = this.element.querySelector('button');
     if (!button) return;
-    const cancel = () => this.cancelPress();
+    const cancel = () => this.config.longPress.cancel();
     const listeners: [string, EventListener][] = [
       ['pointerdown', (event) => this.startPress(event as PointerEvent)],
       ['pointerup', cancel],
@@ -63,39 +59,30 @@ export class MinefieldCellComponent extends Component<HTMLElement, IndexedCell> 
   }
 
   protected override onBeforeDestroy(): void {
-    this.cancelPress();
+    this.config.longPress.cancel();
   }
 
   protected _dig(): void {
-    if (this._pressed) {
-      this._pressed = false;
-      return;
-    }
-    this.config.onDig(this.config.index);
+    const { index, longPress, onDig } = this.config;
+    if (longPress.isDone) return longPress.finish();
+    onDig(index);
   }
 
   private startPress(event: PointerEvent): void {
+    const { disabled, index, longPress, onFlag } = this.config;
+    // No click ended the last long press (the finger slid away): this one counts.
+    longPress.finish();
     // The mouse has its right button for flags.
-    if (event.pointerType === 'mouse' || this.config.disabled) return;
-    this.cancelPress();
-    this._pressed = false;
-    this._pressTimer = setTimeout(() => {
-      this._pressTimer = null;
-      this._pressed = true;
-      this.config.onFlag(this.config.index);
-    }, LONG_PRESS_MS);
-  }
-
-  private cancelPress(): void {
-    if (this._pressTimer !== null) clearTimeout(this._pressTimer);
-    this._pressTimer = null;
+    if (event.pointerType === 'mouse' || disabled) return;
+    longPress.start(() => onFlag(index));
   }
 
   private onContextMenu(event: Event): void {
     event.preventDefault();
-    this.cancelPress();
+    const { disabled, index, longPress, onFlag } = this.config;
+    longPress.cancel();
     // After a long press (touch screens open the menu too): already flagged.
-    if (this._pressed || this.config.disabled) return;
-    this.config.onFlag(this.config.index);
+    if (longPress.isDone || disabled) return;
+    onFlag(index);
   }
 }

@@ -147,4 +147,33 @@ describe('GameLoop', () => {
     expect(elapsed).toBe(0);
     loop.pause();
   });
+
+  it('syncSpeed() restarts the wait only when the speed changed', () => {
+    const game = fakeGame();
+    const loop = new GameLoop(game, () => {});
+
+    loop.start();
+    advanceTimersByTime(60);
+    loop.syncSpeed();
+    advanceTimersByTime(40);
+    expect(game.ticks).toBe(1);
+
+    advanceTimersByTime(60);
+    game.ms = 300;
+    loop.syncSpeed();
+    advanceTimersByTime(299);
+    expect(game.ticks).toBe(1);
+    advanceTimersByTime(1);
+    expect(game.ticks).toBe(2);
+    loop.pause();
+  });
+
+  it('syncSpeed() leaves a paused loop paused', () => {
+    const game = fakeGame();
+    const loop = new GameLoop(game, () => {});
+
+    game.ms = 50;
+    loop.syncSpeed();
+    expect(loop.isRunning).toBe(false);
+  });
 });

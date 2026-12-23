@@ -44,9 +44,14 @@ describe('NavalBattleBoardComponent', () => {
     expect(action('start').disabled).toBe(true);
   });
 
+  it('leaves the cursor alone when a cell is rebuilt under a still mouse', () => {
+    own(30).querySelector('.naval__hover').dispatchEvent(new MouseEvent('pointerenter'));
+    expect(picks).toEqual([]);
+  });
+
   it('places on a click, aims on hovering, and sends the panel buttons', () => {
     own(20).click();
-    own(30).querySelector('.naval__hover').dispatchEvent(new MouseEvent('pointerenter'));
+    own(30).querySelector('.naval__hover').dispatchEvent(new MouseEvent('pointermove'));
     action('rotate').click();
     action('random').click();
     action('clear').click();

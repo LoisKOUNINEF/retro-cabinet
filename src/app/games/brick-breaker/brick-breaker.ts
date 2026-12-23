@@ -1,5 +1,5 @@
 import {
-  applyFields, approach, cryptoRandom, isFireKey, isOn, FIRE_KEYS, levelFrom, levelOption, livesFrom, livesOption, onOff, pick, pickFields, rotate, withSpeed,
+  applyFields, approach, cryptoRandom, isFireKey, isOn, FIRE_KEYS, levelFrom, levelOption, livesFrom, livesOption, onOff, overlaps, pick, pickFields, rotate, withSpeed,
   type CanvasGame, type GameDefinition, type KeyHint, type MouseButton, type Random, type Rect, type Snapshot, type TouchLayout,
 } from '../game.js';
 import { drawBrickBreaker } from './brick-breaker.draw.js';
@@ -294,11 +294,8 @@ export class BrickBreaker implements CanvasGame {
   private moveCapsule(seconds: number): void {
     if (!this.capsule) return;
     this.capsule.y += CAPSULE_SPEED * seconds;
-    const caught = hitRect(
-      { x: this.capsule.x + BRICK_WIDTH / 2, y: this.capsule.y + CAPSULE_HEIGHT / 2, vx: 0, vy: 0, stuck: false, offset: 0 },
-      this.paddleRect,
-    );
-    if (caught) {
+    const { x, y } = this.capsule;
+    if (overlaps({ x, y, width: BRICK_WIDTH, height: CAPSULE_HEIGHT }, this.paddleRect)) {
       this.applyCapsule(this.capsule.kind);
       this.capsule = null;
     } else if (this.capsule.y > HEIGHT) {

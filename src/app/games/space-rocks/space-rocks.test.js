@@ -193,6 +193,38 @@ describe('Space Rocks', () => {
     expect(game.saucer.vx).toBe(-60);
   });
 
+  it('waits 15-25 s for the next saucer after the ship rams one', () => {
+    const game = quietField(newGame({ saucers: true }));
+    game.tick(20_000);
+    Object.assign(game.saucer, { x: game.ship.x, y: game.ship.y });
+    game.tick(16);
+    expect(game.lives).toBe(2);
+    expect(game.saucer).toBe(null);
+
+    game.tick(19_999);
+    expect(game.saucer).toBe(null);
+    game.tick(1);
+    expect(game.saucer).toBeTruthy();
+  });
+
+  it('keeps a saucer off screen from touching anything across the field', () => {
+    const game = quietField(newGame({ saucers: true }));
+    game.saucer = { small: false, x: -14, y: 120, vx: 0, vy: 0, fireMs: 5000, turnMs: 5000 };
+    Object.assign(game.ship, { x: 310, y: 120 });
+    shoot(game, { x: 306, y: 120 }, 4);
+    expect(game.lives).toBe(3);
+    expect(game.score).toBe(0);
+    expect(game.saucer).toBeTruthy();
+  });
+
+  it('lets a saucer hit across the top and bottom, where it wraps', () => {
+    const game = quietField(newGame({ saucers: true }));
+    game.saucer = { small: false, x: 160, y: 236, vx: 0, vy: 0, fireMs: 5000, turnMs: 5000 };
+    Object.assign(game.ship, { x: 160, y: 4 });
+    game.tick(16);
+    expect(game.lives).toBe(2);
+  });
+
   it('sends no saucer with the option off', () => {
     const game = quietField(newGame());
     game.tick(30_000);

@@ -41,6 +41,11 @@ export class HudDrawer {
     if (this.isMobile) this.undock();
   }
 
+  // It covers the board: the keys are its own.
+  get isOpen(): boolean {
+    return this._drawer?.open ?? false;
+  }
+
   open(): void {
     this.drawer().open = true;
   }

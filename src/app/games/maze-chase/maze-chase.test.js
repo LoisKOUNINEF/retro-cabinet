@@ -379,6 +379,29 @@ describe('Maze Chase', () => {
     expect(game.isOver).toBeTruthy();
   });
 
+  it('loses one life when caught, even with another ghost on the start tile', () => {
+    const game = alone();
+    game.runner = { position: { x: 1, y: 2 }, direction: UP };
+    game.ghosts = [ghost('chaser', { x: 1, y: 1 }, UP), ghost('ambusher', START, LEFT)];
+    game.moveGhost = () => {};
+
+    stepOnce(game);
+
+    expect(game.lives).toBe(2);
+    expect(game.runner.position).toEqual(START);
+  });
+
+  it('ends the game at 0 lives when two ghosts catch the runner at once', () => {
+    const game = alone();
+    game.lives = 1;
+    game.ghosts = [ghost('chaser', { x: 8, y: 15 }, RIGHT), ghost('ambusher', { x: 8, y: 15 }, RIGHT)];
+
+    stepOnce(game);
+
+    expect(game.lives).toBe(0);
+    expect(game.isOver).toBe(true);
+  });
+
   it('gives one extra life at 10,000 points', () => {
     const game = alone();
     game.score = 9990;

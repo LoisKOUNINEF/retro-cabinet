@@ -251,10 +251,12 @@ export class MazeChase implements GridGame {
     this.ghosts.forEach((ghost) => this.moveGhost(ghost));
 
     // Same tile, or the runner and a ghost swapped tiles this tick.
-    this.ghosts.forEach((ghost, i) => {
+    for (const [i, ghost] of this.ghosts.entries()) {
       const crossed = samePoint(ghost.position, runnerBefore) && samePoint(ghostsBefore[i]!, this.runner.position);
-      if (samePoint(ghost.position, this.runner.position) || crossed) this.collide(ghost);
-    });
+      const met = samePoint(ghost.position, this.runner.position) || crossed;
+      // Caught, the runner is back at the start: a ghost standing there doesn't catch it again.
+      if (met && this.collide(ghost)) break;
+    }
 
     if (!this.isOver && this.pelletsLeft === 0) {
       this.level += 1;
@@ -501,22 +503,24 @@ export class MazeChase implements GridGame {
     return chaseTarget(ghost.name, ghost.position, this.runner, chaser, this.maze);
   }
 
-  private collide(ghost: Ghost): void {
-    if (ghost.state !== 'active') return;
+  // Eats a frightened ghost, or loses a life. Returns whether the runner was caught.
+  private collide(ghost: Ghost): boolean {
+    if (ghost.state !== 'active') return false;
     if (ghost.frightened) {
       ghost.state = 'eyes';
       ghost.frightened = false;
       this.addScore(GHOST_POINTS * 2 ** this._ghostsEaten);
       this._ghostsEaten += 1;
-      return;
+      return false;
     }
     this.lives -= 1;
     if (this.lives === 0) {
       this.isOver = true;
-      return;
+      return true;
     }
     this.resetPositions();
     this._lostLife = true;
+    return true;
   }
 
   private activeGhosts(): Ghost[] {

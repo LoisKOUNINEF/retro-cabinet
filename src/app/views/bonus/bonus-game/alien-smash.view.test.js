@@ -178,4 +178,70 @@ describe('BonusGameView (Alien Smash)', () => {
     expect(status()).toBe('Paused - press Space to resume');
     expect(PersistenceService.getInstance().savedGame('alien-smash', 7)).toBeTruthy();
   });
+
+  // 20 ms left on the clock, whose next tick is 50 ms away: an input can come after the end, before the tick.
+  const playToLastMoments = () => {
+    open();
+    press('Space');
+    advanceTimersByTime(300);
+    smash(upHoles()[0]);
+    advanceTimersByTime(30);
+    press('ArrowUp');
+    advanceTimersByTime(14_650);
+    expect(status()).not.toContain("Time's up!");
+  };
+  const scores = () => PersistenceService.getInstance().scores('alien-smash:15-normal').map((entry) => entry.score);
+
+  it('records the score once when a key comes just after the time is up', () => {
+    playToLastMoments();
+    advanceTimersByTime(30);
+    press('ArrowUp');
+    expect(status()).toBe("Time's up! 20 points. New high score!");
+    expect(toggle().textContent).toBe('↻ Play again');
+    expect(scores()).toEqual([20]);
+    advanceTimersByTime(1000);
+    expect(scores()).toEqual([20]);
+  });
+
+  it('records the score when a click comes just after the time is up', () => {
+    playToLastMoments();
+    advanceTimersByTime(30);
+    smash($('.alien-smash-board__hole'));
+    expect(scores()).toEqual([20]);
+    expect(toggle().textContent).toBe('↻ Play again');
+  });
+
+  it('shows the result, not a new or paused round, when Space or Enter comes just after the time is up', () => {
+    ['Space', 'Enter'].forEach((code) => {
+      localStorage.clear();
+      PersistenceService.getInstance().saveReward('explorer');
+      PersistenceService.getInstance().saveSettings('alien-smash', { time: '15', speed: 'normal' });
+      playToLastMoments();
+      advanceTimersByTime(30);
+      press(code);
+      expect(status()).toBe("Time's up! 20 points. New high score!");
+      expect(scores()).toEqual([20]);
+      view.onExit();
+      view.destroy();
+    });
+    open();
+  });
+
+  it('counts the time already gone when it pauses', () => {
+    open();
+    press('Space');
+    advanceTimersByTime(30);
+    press('Space');
+    expect(view._game.timeLeft).toBe(14_970);
+  });
+
+  it('counts the time that really passed when a timer fires late', () => {
+    open();
+    press('Space');
+    const { now } = Date;
+    Date.now = () => now() + 1000;
+    advanceTimersByTime(TICK_MS);
+    Date.now = now;
+    expect(stat('time')).toBe('14');
+  });
 });

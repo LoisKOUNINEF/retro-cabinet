@@ -51,6 +51,8 @@ export class NavalBattleCellComponent extends Component<HTMLElement, IndexedCell
   }
 
   // The mouse over a cell aims there (the ship's preview follows it while placing).
+  // On a move, not on pointerenter: browsers also send that one when a cell is rebuilt under a
+  // still mouse, which would take the cursor back from the arrow keys.
   protected _aim(): void {
     if (!this.config.disabled && !this.config.cursor) this.config.onSelect(this.config.index, 'aim');
   }

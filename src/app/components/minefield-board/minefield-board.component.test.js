@@ -1,5 +1,5 @@
 import { MinefieldBoardComponent } from '#root/dist/src/app/components/minefield-board/minefield-board.component.js';
-import { LONG_PRESS_MS } from '#root/dist/src/app/components/minefield-board/minefield-cell/minefield-cell.component.js';
+import { LONG_PRESS_MS } from '#root/dist/src/app/components/minefield-board/long-press.js';
 
 const config = (overrides = {}) => ({
   rows: 3,
@@ -60,6 +60,16 @@ describe('MinefieldBoardComponent', () => {
     cell(7).dispatchEvent(new MouseEvent('pointerdown'));
     advanceTimersByTime(LONG_PRESS_MS / 2);
     cell(7).dispatchEvent(new MouseEvent('pointerup'));
+    cell(7).click();
+    expect(picks).toEqual([[6, 'flag'], [7, 'dig']]);
+    useRealTimers();
+  });
+
+  it('digs with the mouse after a long press that no click ended', () => {
+    useFakeTimers();
+    cell(6).dispatchEvent(new window.PointerEvent('pointerdown', { pointerType: 'touch' }));
+    advanceTimersByTime(LONG_PRESS_MS);
+    cell(7).dispatchEvent(new window.PointerEvent('pointerdown', { pointerType: 'mouse' }));
     cell(7).click();
     expect(picks).toEqual([[6, 'flag'], [7, 'dig']]);
     useRealTimers();

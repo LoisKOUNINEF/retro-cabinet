@@ -25,7 +25,8 @@ export interface BonusGame extends SavableGame {
   readonly awaitsPlayer?: boolean;
   // ms until the game next needs tick(); null while it waits for the player.
   nextTickIn(): number | null;
-  // dt: the ms waited, as asked by nextTickIn().
+  // dt: the ms that really passed: less than nextTickIn() asked when the player acts during
+  // the wait, more when the browser's timer is late.
   tick(dt: number): void;
   // The player picks a spot on the board: a cell, a column, a card, a hole…
   // action: what was picked, for boards with several kinds of controls (a slot or a colour…).
