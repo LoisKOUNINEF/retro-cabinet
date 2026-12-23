@@ -1,15 +1,14 @@
-import { defaultSettings } from '#root/dist/src/app/games/game.js';
-import { alienSmashGame } from '#root/dist/src/app/games/bonus/alien-smash/alien-smash.js';
-import { codeBreakerGame } from '#root/dist/src/app/games/bonus/code-breaker/code-breaker.js';
-import { dotsAndBoxesGame } from '#root/dist/src/app/games/bonus/dots-and-boxes/dots-and-boxes.js';
-import { matchFourGame } from '#root/dist/src/app/games/bonus/match-four/match-four.js';
-import { matchingPairsGame } from '#root/dist/src/app/games/bonus/matching-pairs/matching-pairs.js';
-import { minefieldGame } from '#root/dist/src/app/games/bonus/minefield/minefield.js';
-import { navalBattleGame } from '#root/dist/src/app/games/bonus/naval-battle/naval-battle.js';
-import { pegSolitaireGame } from '#root/dist/src/app/games/bonus/peg-solitaire/peg-solitaire.js';
-import { noughtsCrossesGame } from '#root/dist/src/app/games/bonus/noughts-and-crosses/noughts-and-crosses.js';
-import { shutTheBoxGame } from '#root/dist/src/app/games/bonus/shut-the-box/shut-the-box.js';
-import { wariGame } from '#root/dist/src/app/games/bonus/wari/wari.js';
+import { defaultSettings } from '#root/dist/src/app/games/options.js';
+import { BONUS_GAMES } from '#root/dist/src/app/games/bonus/registry.js';
+import { alienSmashGame } from '#root/dist/src/app/games/bonus/alien-smash/alien-smash.definition.js';
+import { dotsAndBoxesGame } from '#root/dist/src/app/games/bonus/dots-and-boxes/dots-and-boxes.definition.js';
+import { matchFourGame } from '#root/dist/src/app/games/bonus/match-four/match-four.definition.js';
+import { matchingPairsGame } from '#root/dist/src/app/games/bonus/matching-pairs/matching-pairs.definition.js';
+import { minefieldGame } from '#root/dist/src/app/games/bonus/minefield/minefield.definition.js';
+import { navalBattleGame } from '#root/dist/src/app/games/bonus/naval-battle/naval-battle.definition.js';
+import { noughtsCrossesGame } from '#root/dist/src/app/games/bonus/noughts-and-crosses/noughts-and-crosses.definition.js';
+import { shutTheBoxGame } from '#root/dist/src/app/games/bonus/shut-the-box/shut-the-box.definition.js';
+import { wariGame } from '#root/dist/src/app/games/bonus/wari/wari.definition.js';
 
 // A seeded random, so each round is the same on every run but not all zeros.
 const seeded = (seed = 7) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -46,12 +45,19 @@ const MOVES = {
   },
 };
 
-// Ticks until the round waits for the player again (the opponent answered, the dice landed…).
+// The opponent is to play, cards to turn back…
+const isWaiting = (game) => game.nextTickIn() !== null;
+
+// Ticks until the round waits for the player again. Minefield's clock never stops: it just runs a little.
 const settle = (game) => {
-  for (let i = 0; i < 1000 && !game.isOver && game.awaitsPlayer === false; i++) game.tick(game.nextTickIn() ?? 0);
+  for (let i = 0; i < 200 && isWaiting(game); i++) game.tick(game.nextTickIn());
 };
 
-const DEFINITIONS = [matchFourGame, noughtsCrossesGame, dotsAndBoxesGame, wariGame, minefieldGame, codeBreakerGame, matchingPairsGame, navalBattleGame, shutTheBoxGame, pegSolitaireGame];
+// Every turn-based game, the retired ones too: a new game needs its first moves in MOVES.
+const turnBasedGames = async () => {
+  const listed = await Promise.all(BONUS_GAMES.map(({ load }) => load()));
+  return [...listed.filter((definition) => !definition.realtime), noughtsCrossesGame, shutTheBoxGame];
+};
 // Each game played against an opponent, with the options giving it one.
 const OPPONENTS = [
   [matchFourGame, {}],
@@ -76,17 +82,15 @@ const roundTrip = (definition, game) => {
 };
 
 describe('Saved bonus rounds', () => {
-  it('come back the same after a trip through localStorage, for every turn-based game', () => {
-    DEFINITIONS.forEach((definition) => {
+  it('come back the same after a trip through localStorage, for every turn-based game', async () => {
+    for (const definition of await turnBasedGames()) {
       const game = create(definition);
       MOVES[definition.id](game);
       settle(game);
-      expect(game.awaitsPlayer).toBe(true);
       const copy = roundTrip(definition, game);
       expect(copy.status).toBe(game.status);
-      expect(copy.awaitsPlayer).toBe(true);
       expect(copy.nextTickIn()).toBe(game.nextTickIn());
-    });
+    }
   });
 
   it('come back the same for Alien Smash, aliens up included', () => {
@@ -97,13 +101,15 @@ describe('Saved bonus rounds', () => {
     roundTrip(alienSmashGame, game);
   });
 
-  it("don't wait for the player while the opponent is to play, then do once it has", () => {
-    OPPONENTS.forEach(([definition, settings]) => {
+  it('go on when saved during a wait: the opponent plays, the cards turn back', () => {
+    [...OPPONENTS, [matchingPairsGame, {}]].forEach(([definition, settings]) => {
       const game = create(definition, settings);
       MOVES[definition.id](game);
-      expect(game.awaitsPlayer).toBe(false);
-      settle(game);
-      expect(game.awaitsPlayer).toBe(true);
+      expect(isWaiting(game)).toBe(true);
+      const copy = roundTrip(definition, game);
+      expect(isWaiting(copy)).toBe(true);
+      settle(copy);
+      expect(isWaiting(copy)).toBe(false);
     });
   });
 
@@ -113,7 +119,7 @@ describe('Saved bonus rounds', () => {
     settle(game);
     const copy = roundTrip(matchFourGame, game);
     copy.select(2);
-    expect(copy.awaitsPlayer).toBe(false);
+    expect(isWaiting(copy)).toBe(true);
     settle(copy);
     expect(copy.game.board.filter((disc) => disc !== null).length).toBe(4);
   });

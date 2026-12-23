@@ -5,12 +5,14 @@ import { listenMouse, type MouseHandlers } from '../mouse.js';
 export interface GameCanvasConfig {
   width: number;
   height: number;
+  // What screen readers call it.
+  label: string;
   // Mouse controls, for games that have them.
   mouse?: MouseHandlers;
 }
 
-const templateFn = ({ width, height }: GameCanvasConfig) =>
-  html`<canvas class="game-canvas" width="${width}" height="${height}"></canvas>`;
+const templateFn = ({ width, height, label }: GameCanvasConfig) =>
+  html`<canvas class="game-canvas" role="img" aria-label="${label}" width="${width}" height="${height}"></canvas>`;
 
 // The canvas counterpart of GameBoardComponent: rendered once, then paint()
 // clears it and lets the game draw itself.

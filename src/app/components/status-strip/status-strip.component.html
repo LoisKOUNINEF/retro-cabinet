@@ -1,0 +1,4 @@
+<div class="status-strip">
+  <p class="status-strip__status${strip.over ? ' status-strip__status--over' : ''}" role="status">${strip.status}</p>
+  ${nutinIf(strip.score !== null, () => html`<span class="status-strip__score">${scoreText(strip.score)}</span>`)}
+</div>

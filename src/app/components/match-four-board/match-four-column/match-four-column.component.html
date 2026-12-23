@@ -5,5 +5,5 @@
   data-focus-key="column-${column.index}"
   data-event="click:_drop"
   aria-label="${column.label}"
-  ${column.disabled ? 'disabled' : ''}
+  aria-disabled="${String(column.disabled)}"
 >${nutinFor([...column.discs], (disc, row) => html`<span class="${cellClass(column, disc, row)}" aria-hidden="true"></span>`)}</button>

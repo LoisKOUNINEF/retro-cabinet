@@ -1,3 +1,4 @@
+// Retired game: a partial, so it isn't built. To bring the game back, drop the "_" of the file name.
 .ttt-board {
   --cell: min(24vw, 8rem);
   display: grid;
@@ -19,7 +20,7 @@
 .ttt-board__cell {
   border: none;
   border-radius: 2px;
-  background: #000;
+  background: var(--board);
   color: var(--text);
   font-family: inherit;
   font-size: calc(var(--cell) * 0.6);
@@ -42,4 +43,9 @@
     color: var(--primary);
     text-shadow: 0 0 calc(var(--cell) / 8) var(--primary);
   }
+}
+
+// As Match Four's in views/bonus/bonus-game/bonus-game.view.scss.
+.bonus-game--noughts-and-crosses .game__stage {
+  min-height: min(calc(var(--stage-height) + 2 * var(--stage-padding)), 34rem);
 }

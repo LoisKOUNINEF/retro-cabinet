@@ -60,7 +60,7 @@ describe('drawFrogCrossing', () => {
     game.logSnake = null;
     const before = drawn(game).rects;
 
-    game.snake = { x: 50, direction: 1 };
+    game.snake = { x: 50 };
     game.logSnake = { object: 1, along: 0, direction: -1 };
     game.bayCrocodile = { bay: 2, ms: 2000 };
     game.otter = { row: 2, x: 30, direction: 1 };

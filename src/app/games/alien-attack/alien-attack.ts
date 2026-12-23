@@ -1,7 +1,12 @@
-import {
-  applyFields, approach, autoFireOption, cryptoRandom, isFireKey, isOn, FIRE_KEYS, levelFrom, levelOption, livesFrom, livesOption, onOff, overlaps, pick, pickFields,
-  type CanvasGame, type GameDefinition, type KeyHint, type MouseButton, type Random, type Rect, type Snapshot, type TouchLayout,
-} from '../game.js';
+import type { CanvasGame, GameDefinition } from '../game.js';
+import { FIRE_KEYS, type KeyHint, type MouseButton, type TouchLayout } from '../controls.js';
+import { clamp, stepCount, overlaps, type Rect } from '../geometry.js';
+import { levelFrom, levelOption } from '../levels.js';
+import { autoFireOption, isOn, livesFrom, livesOption, onOff } from '../options.js';
+import { cryptoRandom, pick, type Random } from '../random.js';
+import { applyFields, pickFields, type Snapshot } from '../saving.js';
+import { PaddleInput } from '../paddle.js';
+import { Trigger, fireHint, fireTouch } from '../trigger.js';
 import { spriteHeight, spriteWidth } from '../sprites.js';
 import { drawAlienAttack } from './alien-attack.draw.js';
 import {
@@ -68,11 +73,13 @@ const SAVED_FIELDS = [
   '_marchMs', '_bombMs', '_ufoMs', '_nextUfoDirection',
 ];
 
+const FIRE_CODES = ['ArrowUp', ...FIRE_KEYS];
+
 export class AlienAttack implements CanvasGame {
   get rules(): string[] {
     return [
       'Goal: shoot every alien before they land.',
-      'Aliens score 10 to 30, the UFO up to 300.',
+      `Aliens score ${POINTS.octopus} to ${POINTS.squid}, the UFO up to ${Math.max(...UFO_POINTS)}.`,
       'A bomb costs a life; aliens reaching your cannon end the game.',
       ...(this.options.shields === false ? [] : ['Shields stop shots and bombs, and wear away.']),
       ...(this.options.autoFire ? ['Your cannon fires by itself: hold fire to stop.'] : []),
@@ -103,9 +110,8 @@ export class AlienAttack implements CanvasGame {
   shieldChunks: Rect[] = [];
   ufo: { x: number; direction: 1 | -1 } | null = null;
   shotsFired = 0;
-  private _held = { left: false, right: false, fire: false };
-  // Where the mouse wants the cannon's centre, until a key takes over or the game pauses.
-  private _mouseX: number | null = null;
+  private readonly _input = new PaddleInput('ArrowLeft', 'ArrowRight');
+  private readonly _trigger = new Trigger(FIRE_CODES, () => this.fire());
   private _marchMs = 0;
   private _bombMs = 0;
   private _ufoMs = 0;
@@ -117,12 +123,11 @@ export class AlienAttack implements CanvasGame {
     this.touch = {
       pad: 'stick',
       directions: ['left', 'right'],
-      action: { label: options.autoFire ? 'Hold' : 'Fire', code: 'ArrowUp' },
-      ...(options.autoFire && { autoFire: true }),
+      ...fireTouch('ArrowUp', options.autoFire),
     };
     this.keyHints = [
       { action: 'Move', codes: ['ArrowLeft', 'ArrowRight'] },
-      { action: options.autoFire ? 'Hold fire' : 'Fire', codes: ['ArrowUp', ...FIRE_KEYS] },
+      fireHint(FIRE_CODES, options.autoFire),
     ];
     // With auto-fire, the GameView makes the left button a fire key: held, it holds fire.
     this.mouseHint = options.autoFire ? 'Mouse: move the cannon, hold the button to hold fire' : 'Mouse: move the cannon, click to fire';
@@ -174,7 +179,7 @@ export class AlienAttack implements CanvasGame {
     const seconds = dt / 1000;
 
     this.moveCannon(seconds);
-    if (this._held.fire) this.fire();
+    this._trigger.tick();
     this.moveShot(seconds);
     this.moveBombs(seconds);
     this.march(dt);
@@ -196,37 +201,30 @@ export class AlienAttack implements CanvasGame {
   }
 
   handleKey(code: string): void {
-    if (code === 'ArrowLeft') this._held.left = true;
-    if (code === 'ArrowRight') this._held.right = true;
-    if (code === 'ArrowUp' || isFireKey(code)) {
-      this._held.fire = true;
-      this.fire();
-    }
+    this._input.press(code);
+    this._trigger.press(code);
   }
 
   handleKeyUp(code: string): void {
-    if (code === 'ArrowLeft') this._held.left = false;
-    if (code === 'ArrowRight') this._held.right = false;
-    if (code === 'ArrowUp' || isFireKey(code)) this._held.fire = false;
+    this._input.release(code);
+    this._trigger.release(code);
   }
 
   releaseKeys(): void {
-    this._held = { left: false, right: false, fire: false };
-    this._mouseX = null;
+    this._input.releaseAll();
+    this._trigger.releaseAll();
   }
 
-  // The cannon heads for the mouse at its keyboard speed, so the mouse aims better but reaches no faster.
   handleMouseMove(x: number): void {
-    this._mouseX = x;
+    this._input.aimAt(x);
   }
 
-  // The left button fires, and keeps firing while held, as ↑ does.
   handleMouseDown(button: MouseButton): void {
-    if (button === 'left') this.handleKey('ArrowUp');
+    this._trigger.mouseDown(button);
   }
 
   handleMouseUp(button: MouseButton): void {
-    if (button === 'left') this.handleKeyUp('ArrowUp');
+    this._trigger.mouseUp(button);
   }
 
   draw(ctx: CanvasRenderingContext2D): void {
@@ -251,15 +249,9 @@ export class AlienAttack implements CanvasGame {
     this.shieldChunks = this.options.shields === false ? [] : buildShields();
   }
 
-  // A held arrow wins over the mouse, and drops its target: letting go doesn't swing the cannon back.
   private moveCannon(seconds: number): void {
-    const direction = Number(this._held.right) - Number(this._held.left);
-    if (direction !== 0) this._mouseX = null;
-    const step = CANNON_SPEED * seconds;
-    const x = direction === 0 && this._mouseX !== null
-      ? approach(this.cannonX, this._mouseX - spriteWidth(CANNON) / 2, step)
-      : this.cannonX + direction * step;
-    this.cannonX = Math.min(Math.max(x, 0), WIDTH - spriteWidth(CANNON));
+    const width = spriteWidth(CANNON);
+    this.cannonX = clamp(this._input.move(this.cannonX, CANNON_SPEED * seconds, width / 2), 0, WIDTH - width);
   }
 
   // One shot on screen at a time (arcade rule).
@@ -273,7 +265,7 @@ export class AlienAttack implements CanvasGame {
     const shot = this.shot;
     if (!shot) return;
     const distance = SHOT_SPEED * seconds;
-    const steps = Math.max(1, Math.ceil(distance / SUBSTEP));
+    const steps = stepCount(distance, SUBSTEP);
     for (let i = 0; i < steps && this.shot; i++) {
       shot.y -= distance / steps;
       if (shot.y + shot.height < 0) this.shot = null;
@@ -293,9 +285,9 @@ export class AlienAttack implements CanvasGame {
       this.shot = null;
       return;
     }
-    const alien = this.aliens.find((inv) => overlaps(this.alienRect(inv), shot));
+    const alien = this.aliens.find((target) => overlaps(this.alienRect(target), shot));
     if (alien) {
-      this.aliens = this.aliens.filter((inv) => inv !== alien);
+      this.aliens = this.aliens.filter((other) => other !== alien);
       this.score += POINTS[alien.type];
       this.shot = null;
       return;
@@ -312,7 +304,7 @@ export class AlienAttack implements CanvasGame {
   private moveBombs(seconds: number): void {
     const speed = this.aliens.length <= FAST_BOMBS_AT ? FAST_BOMB_SPEED : BOMB_SPEED;
     const distance = speed * seconds;
-    const steps = Math.max(1, Math.ceil(distance / SUBSTEP));
+    const steps = stepCount(distance, SUBSTEP);
     for (let i = 0; i < steps && !this.isOver; i++) {
       this.bombs.forEach((bomb) => bomb.y += distance / steps);
       this.bombs = this.bombs.filter((bomb) => bomb.y < GROUND_Y && !this.erodeShield(bomb));
@@ -327,13 +319,18 @@ export class AlienAttack implements CanvasGame {
     if (this.lives === 0) this.isOver = true;
   }
 
-  // The whole fleet steps sideways, or drops and turns at a wall.
+  // Every step due: the time left over counts for the next one, so the pace is the same on every screen.
   private march(dt: number): void {
     this._marchMs += dt;
-    if (this._marchMs < this.stepMs || !this.aliens.length) return;
-    this._marchMs = 0;
+    while (this._marchMs >= this.stepMs && this.aliens.length && !this.isOver) {
+      this._marchMs -= this.stepMs;
+      this.marchStep();
+    }
+  }
 
-    const rects = this.aliens.map((inv) => this.alienRect(inv));
+  // The whole fleet steps sideways, or drops and turns at a wall.
+  private marchStep(): void {
+    const rects = this.aliens.map((alien) => this.alienRect(alien));
     const left = Math.min(...rects.map((r) => r.x));
     const right = Math.max(...rects.map((r) => r.x + r.width));
     const hitsWall = this.fleet.direction > 0
@@ -349,8 +346,8 @@ export class AlienAttack implements CanvasGame {
     this.fleet.frame = 1 - this.fleet.frame;
 
     // Aliens crush the bunkers they walk over; reaching the cannon's row ends the game.
-    this.aliens.forEach((inv) => this.erodeShield(this.alienRect(inv), false));
-    const bottom = Math.max(...this.aliens.map((inv) => this.alienRect(inv)).map((r) => r.y + r.height));
+    this.aliens.forEach((alien) => this.erodeShield(this.alienRect(alien), false));
+    const bottom = Math.max(...this.aliens.map((alien) => this.alienRect(alien)).map((r) => r.y + r.height));
     if (bottom >= CANNON_Y) this.isOver = true;
   }
 
@@ -372,12 +369,12 @@ export class AlienAttack implements CanvasGame {
   private dropBomb(dt: number): void {
     this._bombMs += dt;
     if (this._bombMs < this.bombEveryMs) return;
-    this._bombMs = 0;
+    this._bombMs -= this.bombEveryMs;
     if (this.bombs.length >= MAX_BOMBS || !this.aliens.length) return;
 
-    const columns = [...new Set(this.aliens.map((inv) => inv.col))];
+    const columns = [...new Set(this.aliens.map((alien) => alien.col))];
     const col = pick(columns, this.random);
-    const lowest = this.aliens.filter((inv) => inv.col === col).reduce((a, b) => (b.row > a.row ? b : a));
+    const lowest = this.aliens.filter((alien) => alien.col === col).reduce((a, b) => (b.row > a.row ? b : a));
     const rect = this.alienRect(lowest);
     this.bombs.push({ x: rect.x + Math.floor(rect.width / 2) - 1, y: rect.y + rect.height, ...BOMB_SIZE });
   }

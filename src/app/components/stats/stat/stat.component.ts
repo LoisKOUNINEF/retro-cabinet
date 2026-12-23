@@ -1,11 +1,5 @@
 import { Component, html } from '../../../../core/index.js';
-
-export interface Stat {
-  key: string;
-  label: string;
-  // A count, or text such as "3/8" or "—".
-  value: number | string;
-}
+import type { Stat } from '../../../games/results.js';
 
 const templateFn = (stat: Stat) => html`__TEMPLATE_PLACEHOLDER__`;
 

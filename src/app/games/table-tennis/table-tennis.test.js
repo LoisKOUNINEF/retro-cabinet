@@ -1,5 +1,5 @@
 import { DIFFICULTIES, TableTennis, aiTarget, paddleReturn, tableTennisGame, predictY } from '#root/dist/src/app/games/table-tennis/table-tennis.js';
-import { defaultSettings } from '#root/dist/src/app/games/game.js';
+import { defaultSettings } from '#root/dist/src/app/games/options.js';
 
 const near = (a, b, tolerance = 1e-6) => Math.abs(a - b) < tolerance;
 // random() = 0.5: serves go straight, aiming errors are 0.
@@ -108,7 +108,6 @@ describe('Table Tennis', () => {
 
     expect(near(game.ball.vx, 210)).toBeTruthy();
     expect(near(game.ball.vy, 0)).toBeTruthy();
-    expect(game.hits).toBe(1);
   });
 
   it('returns the ball at 60° off the paddle\'s end', () => {

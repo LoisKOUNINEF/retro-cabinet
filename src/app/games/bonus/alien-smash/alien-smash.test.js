@@ -1,5 +1,9 @@
-import { HITS_PER_LEVEL, HIT_MS, HOLE_KEYS, LEAVE_MS, POINTS, STAY_MS, TICK_MS, UFO_CHANCE, ALIEN_SMASH_OPTIONS, AlienSmash, alienSmashGame } from '#root/dist/src/app/games/bonus/alien-smash/alien-smash.js';
-import { defaultSettings, levelSpeed } from '#root/dist/src/app/games/game.js';
+import {
+  HITS_PER_LEVEL, HIT_MS, HOLE_KEYS, LEAVE_MS, POINTS, STAY_MS, TICK_MS, UFO_CHANCE, AlienSmash,
+} from '#root/dist/src/app/games/bonus/alien-smash/alien-smash.js';
+import { ALIEN_SMASH_OPTIONS, alienSmashGame } from '#root/dist/src/app/games/bonus/alien-smash/alien-smash.definition.js';
+import { levelSpeed } from '#root/dist/src/app/games/levels.js';
+import { defaultSettings } from '#root/dist/src/app/games/options.js';
 
 // random() always `r`: with 0.5, aliens are crabs and nothing is a UFO.
 const round = (options = {}) => new AlienSmash({ seconds: 30, speed: 'normal', random: () => 0.5, ...options });

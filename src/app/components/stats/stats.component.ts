@@ -1,6 +1,7 @@
 import { html } from '../../../core/index.js';
 import { UpdatableComponent } from '../updatable-component.js';
-import { StatComponent, type Stat } from './stat/stat.component.js';
+import { StatComponent } from './stat/stat.component.js';
+import type { Stat } from '../../games/results.js';
 
 export interface StatsConfig {
   items: Stat[];

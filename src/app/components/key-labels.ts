@@ -1,4 +1,4 @@
-import type { KeyHint } from '../games/game.js';
+import type { KeyHint } from '../games/controls.js';
 
 // What to show for a key code in the HUD. Games listen to physical keys (KeyboardEvent.code),
 // so the label depends on the player's layout: 'KeyZ' reads Z on QWERTY but W on AZERTY.

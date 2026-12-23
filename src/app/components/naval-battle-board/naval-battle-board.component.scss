@@ -117,11 +117,11 @@
   background: var(--sea);
   cursor: pointer;
 
-  &:disabled {
+  &[aria-disabled="true"] {
     cursor: default;
   }
 
-  .naval__sea--enemy &:not(:disabled):hover {
+  .naval__sea--enemy &:not([aria-disabled="true"]):hover {
     background: color-mix(in srgb, var(--sea) 70%, var(--secondary));
   }
 
@@ -261,19 +261,11 @@
 }
 
 .naval__action {
-  padding: 0.3rem 0.7rem;
-  border: 2px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface-elevated);
-  color: var(--text);
-  font: inherit;
+  @include mixins.board-button($padding: 0.3rem 0.7rem, $border-width: 2px, $radius: 6px);
   font-size: 0.85rem;
-  cursor: pointer;
 
   &:disabled {
     color: var(--text-secondary);
-    cursor: default;
-    opacity: 0.6;
   }
 
   &--start:not(:disabled) {

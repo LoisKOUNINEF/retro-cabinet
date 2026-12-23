@@ -1,4 +1,3 @@
-// Same layout as before; the title and link now use the theme's font and colours.
 .not-found {
   display: flex;
   flex-direction: column;
@@ -24,7 +23,7 @@
   cursor: pointer;
 }
 
-// The way into the bonus game: a small dopefish swimming in the corner.
+// The way into the bonus games: a small dopefish swimming in the corner.
 .not-found__dopefish {
   position: fixed;
   right: 1rem;

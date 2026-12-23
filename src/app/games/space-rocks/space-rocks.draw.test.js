@@ -17,6 +17,8 @@ describe('drawSpaceRocks', () => {
 
   beforeEach(() => {
     game = new SpaceRocks({ random: () => 0.5 });
+    // Away from the edges, where a rock is drawn once.
+    game.rocks.forEach((rock) => Object.assign(rock, { x: 80, y: 60 }));
     // An even 50 ms slot: the thrust flame is in its visible phase.
     now = spyOn(Date, 'now').andReturn(0);
   });
@@ -58,6 +60,37 @@ describe('drawSpaceRocks', () => {
     const ctx = fakeContext();
     drawSpaceRocks(ctx, game);
     expect(ctx.counts.stroke).toBe(4);
+  });
+
+  const strokes = () => {
+    const ctx = fakeContext();
+    drawSpaceRocks(ctx, game);
+    return ctx.counts.stroke;
+  };
+
+  it('draws a rock across each edge it reaches over', () => {
+    const [rock] = game.rocks;
+    game.rocks = [rock];
+    // The rock and the ship, each once.
+    expect(strokes()).toBe(2);
+    [[4, 120], [316, 120], [160, 4], [160, 236]].forEach(([x, y]) => {
+      Object.assign(rock, { x, y });
+      expect(strokes()).toBe(3);
+    });
+    Object.assign(rock, { x: 4, y: 4 });
+    expect(strokes()).toBe(5);
+  });
+
+  it('draws the ship across an edge, and the saucer only across the top and bottom', () => {
+    game.rocks = [];
+    game.ship.x = 2;
+    expect(strokes()).toBe(2);
+
+    game.ship.x = 160;
+    game.saucer = { small: false, x: 2, y: 120, vx: 0, vy: 0, fireMs: 1000, turnMs: 1000 };
+    expect(strokes()).toBe(1 + 2);
+    game.saucer.y = 2;
+    expect(strokes()).toBe(1 + 4);
   });
 
   it('is what the game draws itself with', () => {

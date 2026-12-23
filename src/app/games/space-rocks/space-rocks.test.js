@@ -1,5 +1,5 @@
 import { SpaceRocks, spaceRocksGame, wrappedDistance } from '#root/dist/src/app/games/space-rocks/space-rocks.js';
-import { defaultSettings } from '#root/dist/src/app/games/game.js';
+import { defaultSettings } from '#root/dist/src/app/games/options.js';
 
 const near = (a, b, tolerance = 1e-6) => Math.abs(a - b) < tolerance;
 const speedOf = ({ vx, vy }) => Math.hypot(vx, vy);
@@ -193,6 +193,38 @@ describe('Space Rocks', () => {
     expect(game.saucer.vx).toBe(-60);
   });
 
+  it('waits 15-25 s for the next saucer after the ship rams one', () => {
+    const game = quietField(newGame({ saucers: true }));
+    game.tick(20_000);
+    Object.assign(game.saucer, { x: game.ship.x, y: game.ship.y });
+    game.tick(16);
+    expect(game.lives).toBe(2);
+    expect(game.saucer).toBe(null);
+
+    game.tick(19_999);
+    expect(game.saucer).toBe(null);
+    game.tick(1);
+    expect(game.saucer).toBeTruthy();
+  });
+
+  it('keeps a saucer off screen from touching anything across the field', () => {
+    const game = quietField(newGame({ saucers: true }));
+    game.saucer = { small: false, x: -14, y: 120, vx: 0, vy: 0, fireMs: 5000, turnMs: 5000 };
+    Object.assign(game.ship, { x: 310, y: 120 });
+    shoot(game, { x: 306, y: 120 }, 4);
+    expect(game.lives).toBe(3);
+    expect(game.score).toBe(0);
+    expect(game.saucer).toBeTruthy();
+  });
+
+  it('lets a saucer hit across the top and bottom, where it wraps', () => {
+    const game = quietField(newGame({ saucers: true }));
+    game.saucer = { small: false, x: 160, y: 236, vx: 0, vy: 0, fireMs: 5000, turnMs: 5000 };
+    Object.assign(game.ship, { x: 160, y: 4 });
+    game.tick(16);
+    expect(game.lives).toBe(2);
+  });
+
   it('sends no saucer with the option off', () => {
     const game = quietField(newGame());
     game.tick(30_000);
@@ -383,5 +415,29 @@ describe('Space Rocks', () => {
     expect(touch.autoFire).toBe(true);
     expect(touch.action).toEqual({ label: 'Hold', code: 'KeyZ' });
     expect(spaceRocksGame.create({ autoFire: 'on' }).keyHints.map((h) => h.action)).toEqual(['Turn', 'Thrust', 'Hold fire', 'Hyperspace']);
+  });
+
+  it('keeps firing while the mouse is held, when a fire key is let go', () => {
+    const game = quietField(newGame());
+    game.handleMouseDown('left');
+    game.handleKey('KeyZ');
+    game.handleKeyUp('KeyZ');
+    game.bullets = [];
+    for (let i = 0; i < 40; i++) game.tick(16);
+    expect(game.bullets.length).toBeGreaterThan(0);
+    game.handleMouseUp('left');
+    game.bullets = [];
+    for (let i = 0; i < 40; i++) game.tick(16);
+    expect(game.bullets.length).toBe(0);
+  });
+
+  it('keeps a saucer that left the screen from firing', () => {
+    const fires = (x) => {
+      const game = quietField(newGame({ saucers: true }));
+      game.saucer = { small: false, x, y: 60, vx: 0, vy: 0, fireMs: 16, turnMs: 5000 };
+      game.tick(16);
+      return game.saucerBullets.length;
+    };
+    expect([-5, 60, 325].map(fires)).toEqual([0, 1, 0]);
   });
 });

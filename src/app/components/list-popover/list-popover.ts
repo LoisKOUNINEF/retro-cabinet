@@ -25,8 +25,9 @@ export class ListPopover {
     return this._popover.id;
   }
 
+  // Undefined until the popover has loaded: closed.
   get open(): boolean {
-    return this._popover.open;
+    return this._popover.open ?? false;
   }
 
   get lines(): string[] {

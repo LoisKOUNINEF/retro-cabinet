@@ -43,12 +43,17 @@ export class MatchFourBoardComponent extends UpdatableComponent<MatchFourBoardCo
     super({ templateFn, mountTarget, config });
   }
 
+  // The disc that has already fallen: another render (a cursor step) doesn't drop it again.
+  private _fallenCell: number | null = null;
+
   override registerChildren(): Nutin.ComponentConfig[] {
     const { board, winLine, lastCell, cursor, locked } = this.config;
+    const falling = lastCell === this._fallenCell ? null : lastCell;
+    this._fallenCell = lastCell;
     return this.createCatalogComponents({
       items: Array.from({ length: COLUMNS }, (_, column): MatchFourColumn => {
         const discs = columnDiscs(board, column);
-        const dropped = lastCell !== null && lastCell % COLUMNS === column ? Math.floor(lastCell / COLUMNS) : null;
+        const dropped = falling !== null && falling % COLUMNS === column ? Math.floor(falling / COLUMNS) : null;
         return {
           discs,
           // Kept as a string: a shallow compare sees an unchanged column as equal.

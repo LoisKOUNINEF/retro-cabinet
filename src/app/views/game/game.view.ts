@@ -2,19 +2,26 @@ import { View, html, nutinIf } from '../../../core/index.js';
 import { GameBoardComponent } from '../../components/game-board/game-board.component.js';
 import { GameCanvasComponent } from '../../components/game-canvas/game-canvas.component.js';
 import { GameOptionsComponent, type GameOptionsConfig } from '../../components/game-options/game-options.component.js';
-import { ScoreTableComponent } from '../../components/score-table/score-table.component.js';
+import { ScoreTableComponent, type ScoreTableConfig } from '../../components/score-table/score-table.component.js';
 import { PlayControlsComponent, type PlayState } from '../../components/play-controls/play-controls.component.js';
 import { PlayToggleComponent } from '../../components/play-toggle/play-toggle.component.js';
+import { StatusStripComponent, type StatusStripConfig } from '../../components/status-strip/status-strip.component.js';
 import { StatsComponent, type StatsConfig } from '../../components/stats/stats.component.js';
-import { isTouchDevice } from '../../components/touch-controls/stick.js';
+import { isTouchDevice } from '../../components/touch-device.js';
 import { TouchControlsComponent } from '../../components/touch-controls/touch-controls.component.js';
 import { GameLoop } from '../../games/game-loop.js';
-import { isControlKey } from '../keyboard.js';
-import type { MouseHandlers } from '../../components/mouse.js';
-import { DEFAULT_TOUCH, SAVE_VERSION, cryptoRandom, isFireKey, pick, type Game, type GameDefinition, type GameOption, type Grid, type MouseButton, type MouseWheel, type Settings } from '../../games/game.js';
-import { PersistenceService, validSettings } from '../../services/persistence/persistence.service.js';
+import { isPageKey } from '../keyboard.js';
+import { newScoreText, pausedText, playAction, readyText, toggleLabel } from '../play-texts.js';
+import { SavedGameSlot } from '../saved-game.js';
+import type { Game, GameDefinition } from '../../games/game.js';
+import type { Grid } from '../../games/cells.js';
+import { DEFAULT_TOUCH } from '../../games/controls.js';
+import type { GameOption, Settings } from '../../games/options.js';
+import { cryptoRandom, pick } from '../../games/random.js';
+import { PersistenceService } from '../../services/persistence/persistence.service.js';
 import { GAMES, gamePath, type GameId } from '../../games/registry.js';
 import { createGamesMenu } from '../../components/games-menu/games-menu.js';
+import { GameInput } from './game-input.js';
 import { HudDrawer } from './hud-drawer.js';
 import { showRewardBanner } from '../../components/reward-notices/reward-notices.js';
 import { checkScoreReward } from '../../services/reward/reward.js';
@@ -22,80 +29,33 @@ import type { DropdownElement } from 'a11y-elements/overlays/dropdown/element';
 
 const templateFn = (game: Game, hasPreview: boolean, hasOptions: boolean) => html`__TEMPLATE_PLACEHOLDER__`;
 
-// The left mouse button among the fire keys held to cease auto-fire (GameView._fireHeld).
-const MOUSE_FIRE = 'Mouse';
-// At most one wheel step this often in one direction: a trackpad or a free-spinning
-// wheel sends dozens of events per gesture.
-const WHEEL_STEP_MS = 60;
-const PREVENTED_KEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
-
 // One view for every game: renders once, then the loop repaints the board and HUD
 // directly on each tick. Changing an option builds a new game and re-renders.
 // The game is saved whenever it pauses, and comes back paused on the next visit.
 export class GameView extends View {
   private _game: Game;
   private _loop: GameLoop;
-  private _settings: Settings = {};
+  private _settings: Settings;
+  private readonly _saved: SavedGameSlot<Game>;
   private readonly _storage = PersistenceService.getInstance();
   private _board: GameBoardComponent | null = null;
   private _canvas: GameCanvasComponent | null = null;
   private _preview: GameBoardComponent | null = null;
   private _scores: ScoreTableComponent | null = null;
   private _play: PlayControlsComponent | null = null;
+  private _strip: StatusStripComponent | null = null;
   private _stats: StatsComponent | null = null;
   private _options: GameOptionsComponent | null = null;
   private _touch: TouchControlsComponent | null = null;
   private _playToggle: PlayToggleComponent | null = null;
-  // Handed to the board for games with mouse controls: the same object on every render.
-  private readonly _mouse: MouseHandlers = {
-    move: (x, y) => {
-      this._mouseAt = { x, y };
-      if (!this._loop.isRunning || !this._game.handleMouseMove) return;
-      this._game.handleMouseMove(x, y);
+  private readonly _input = new GameInput({
+    game: () => this._game,
+    isRunning: () => this._loop.isRunning,
+    onInput: () => {
+      this._loop.syncSpeed();
       this.update();
     },
-    down: (button, x, y) => {
-      this._mouseAt = { x, y };
-      if (!this._loop.isRunning || !this._game.handleMouseDown) return;
-      this.stopMouseRepeat();
-      // With auto-fire, the left button is one more fire key: held, it holds fire.
-      const fire = this.autoFireCode;
-      if (fire && button === 'left') {
-        this._fireHeld.add(MOUSE_FIRE);
-        return this.release(fire);
-      }
-      this._game.handleMouseDown(button, x, y);
-      this.update();
-      // A held button repeats if the game asks, as a held key does.
-      const repeat = this._game.mouseRepeat;
-      if (repeat?.button === button) this._mouseRepeat = setInterval(() => this.repeatMouse(button), repeat.ms);
-    },
-    up: (button) => {
-      this.stopMouseRepeat();
-      if (this._fireHeld.delete(MOUSE_FIRE)) return this.resumeFire();
-      if (!this._loop.isRunning) return;
-      const released: MouseButton[] = button ? [button] : ['left', 'middle', 'right'];
-      released.forEach((b) => this._game.handleMouseUp?.(b));
-    },
-    wheel: (direction) => {
-      if (!this._loop.isRunning || !this._game.handleMouseWheel) return false;
-      // Still used inside the cooldown, so the page doesn't scroll mid-gesture.
-      const now = Date.now();
-      const last = this._lastWheel;
-      if (last?.direction === direction && now - last.at < WHEEL_STEP_MS) return true;
-      this._lastWheel = { direction, at: now };
-      this._game.handleMouseWheel(direction);
-      this.update();
-      return true;
-    },
-  };
-  // The last wheel step taken, for WHEEL_STEP_MS.
-  private _lastWheel: { direction: MouseWheel; at: number } | null = null;
-  // The mouse's last position on the board, and the timer repeating a held button.
-  private _mouseAt = { x: 0, y: 0 };
-  private _mouseRepeat: ReturnType<typeof setInterval> | null = null;
-  // Auto-fire on the keyboard (and mouse): the fire keys held down to cease fire.
-  private readonly _fireHeld = new Set<string>();
+  });
   // Phones: the HUD panel goes into a drawer; the header has play/pause.
   private readonly _hud = new HudDrawer();
   // The header's games menu, anchored to the "← Games" button of the current render.
@@ -109,22 +69,28 @@ export class GameView extends View {
 
   constructor(private readonly _definition: GameDefinition) {
     super({ viewName: _definition.id });
-    this._game = this.openGame();
+    this._saved = new SavedGameSlot(_definition.id, _definition, (settings) => _definition.create(settings));
+    const { game, settings, isResumed } = this._saved.open();
+    this._game = game;
+    this._settings = settings;
+    this._started = isResumed;
+    this._restored = isResumed;
     this._loop = new GameLoop(this._game, () => this.update());
   }
 
   override registerChildren(): Nutin.ComponentConfig[] {
     const { width, height } = this._game;
+    const label = `${this._game.title} board`;
     const touch = this._game.touch ?? DEFAULT_TOUCH;
-    const mouse = this._game.handleMouseMove || this._game.handleMouseDown || this._game.handleMouseWheel ? this._mouse : undefined;
+    const mouse = this._game.handleMouseMove || this._game.handleMouseDown || this._game.handleMouseWheel ? this._input.mouse : undefined;
     const children: Nutin.ComponentConfig[] = [{
       selector: 'board',
       // A new size (e.g. another maze) needs a new board, and so does a game with(out) mouse controls.
       keep: `${width}x${height}:${mouse ? 'mouse' : ''}`,
       // Canvas games draw themselves; grid games are painted cell by cell.
       factory: (el) => this._game.kind === 'canvas'
-        ? this._canvas = new GameCanvasComponent(el, { width, height, mouse })
-        : this._board = new GameBoardComponent(el, { width, height, mouse }),
+        ? this._canvas = new GameCanvasComponent(el, { width, height, label, mouse })
+        : this._board = new GameBoardComponent(el, { width, height, label, mouse }),
     }, {
       selector: 'play',
       // New rules or key hints (an option changed them, e.g. auto-fire) need new controls.
@@ -133,6 +99,10 @@ export class GameView extends View {
         togglePlay: () => this.togglePlay(),
         newGame: () => this.startNewGame(),
       }, { rules: this._game.rules, keyHints: this._game.keyHints, mouseHint: this._game.mouseHint }),
+    }, {
+      selector: 'status-strip',
+      keep: 'status-strip',
+      factory: (el) => this._strip = new StatusStripComponent(el, this.stripConfig()),
     }, {
       selector: 'play-toggle',
       keep: 'play-toggle',
@@ -148,27 +118,29 @@ export class GameView extends View {
     }, {
       selector: 'scores',
       keep: 'scores',
-      factory: (el) => this._scores = new ScoreTableComponent(el, { entries: this._storage.scores(this._definition.id), highlight: null, showLevel: this.showsLevel }),
+      factory: (el) => this._scores = new ScoreTableComponent(el, this.scoresConfig()),
     }, {
       selector: 'touch',
       // A new layout (an option changed it, e.g. auto-fire) needs new controls.
       keep: JSON.stringify(touch),
       // Touch sends the same codes as the keyboard, through the same press/release path.
       factory: (el) => this._touch = new TouchControlsComponent(el, touch, {
-        press: (code) => this.press(code),
-        release: (code) => this.release(code),
+        press: (code) => this._input.press(code),
+        release: (code) => this._input.release(code),
       }),
     }];
     const preview = this.previewGrid();
     if (preview) children.push({
       selector: 'preview',
       keep: 'preview',
-      factory: (el) => this._preview = new GameBoardComponent(el, { width: preview[0]?.length ?? 0, height: preview.length }),
+      factory: (el) => this._preview = new GameBoardComponent(el, { width: preview[0]?.length ?? 0, height: preview.length, label: 'Next' }),
     });
     return children;
   }
 
   override onEnter(): void {
+    // Never reached while prerendering (game.view.scss).
+    this.element.classList.add('game-view--live');
     document.addEventListener('keydown', this._onKeydown);
     document.addEventListener('keyup', this._onKeyup);
     document.addEventListener('visibilitychange', this._onBlur);
@@ -187,10 +159,6 @@ export class GameView extends View {
     this._hud.unlisten();
   }
 
-  override documentTitle(): string {
-    return this._game.title;
-  }
-
   protected override generateTemplate(): Nutin.Template {
     return templateFn(this._game, this._game.kind === 'grid' && Boolean(this._game.preview), this.options.length > 0);
   }
@@ -207,7 +175,7 @@ export class GameView extends View {
   }
 
   protected override onBeforeDestroy(): void {
-    this.stopMouseRepeat();
+    this._input.stop();
     // Overlays live in <body>: nothing removes them with the view.
     this._hud.destroy();
     this._gamesMenu?.remove();
@@ -223,133 +191,39 @@ export class GameView extends View {
       currentPath: gamePath(this._definition.id as GameId),
       randomPath: () => gamePath(pick(GAMES.filter(({ id }) => id !== this._definition.id), cryptoRandom).id),
       // The menu covers the board: the game pauses first, as with the HUD drawer.
-      onOpen: () => {
-        this.pause();
-        this.update();
-      },
+      onOpen: () => this.pause(),
     });
   }
 
   // The drawer covers the board: the game pauses first.
   protected _openHud(): void {
     this.pause();
-    this.update();
     this._hud.open();
   }
 
-  // The saved game if there is a usable one, else a new game with the remembered options.
-  private openGame(): Game {
-    const { id } = this._definition;
-    const options = this.options;
-    const save = this._storage.savedGame(id, this.saveVersion);
-    if (save) {
-      try {
-        // Settings no longer valid (an option or choice removed): the state may not fit either.
-        // An option added since the save takes its default.
-        const settings = validSettings(save.settings, options);
-        const outdated = options.some(({ key }) => key in save.settings && settings[key] !== save.settings[key]);
-        if (outdated) throw new Error(`${id}'s saved options are outdated.`);
-        const game = this._definition.create(settings);
-        if (!game.restore) throw new Error(`${id} can't restore a save.`);
-        game.restore(save.state);
-        this._settings = settings;
-        this._started = true;
-        this._restored = true;
-        return game;
-      } catch {
-        // Corrupt or outdated save: start over.
-        this._storage.deleteSave(id);
-      }
-    }
-    this._settings = this._storage.settings(id, options);
-    return this._definition.create(this._settings);
-  }
-
   private readonly _onKeydown = (event: KeyboardEvent): void => {
-    if (isControlKey(event)) return;
-    if (PREVENTED_KEYS.includes(event.code)) event.preventDefault();
-    if (event.code === 'Space') return this.togglePlay();
-    const fire = this.autoFireCode;
-    if (fire && this.isHoldFireKey(event.code)) {
-      // With auto-fire, holding a fire key holds fire (as the touch button does).
-      this._fireHeld.add(event.code);
-      return this.release(fire);
+    if (this._hud.isOpen || isPageKey(event)) return;
+    if (event.code === 'Space') {
+      event.preventDefault();
+      // Once per press, however long it's held.
+      if (!event.repeat) this.togglePlay();
+      return;
     }
-    this.press(event.code);
+    this._input.keyDown(event);
   };
 
-  private readonly _onKeyup = (event: KeyboardEvent): void => {
-    if (this.autoFireCode && this.isHoldFireKey(event.code)) {
-      this._fireHeld.delete(event.code);
-      return this.resumeFire();
-    }
-    this.release(event.code);
-  };
-
-  // The key auto-fire keeps pressed, if the game has it on.
-  private get autoFireCode(): string | undefined {
-    const touch = this._game.touch;
-    return touch?.autoFire ? touch.action?.code : undefined;
-  }
-
-  // The action key and the shared fire keys, but not e.g. Space Rocks' thrust.
-  private isHoldFireKey(code: string): boolean {
-    return code === this.autoFireCode || isFireKey(code);
-  }
-
-  // Keyboard auto-fire starts firing again, unless a fire key is held.
-  private resumeFire(): void {
-    const fire = this.autoFireCode;
-    if (fire && this._fireHeld.size === 0) this.press(fire);
-  }
-
-  // Keyboard and touch controls both end up here.
-  private press(code: string): void {
-    if (!this._loop.isRunning) return;
-    this._game.handleKey?.(code);
-    this.update();
-  }
-
-  private release(code: string): void {
-    this._game.handleKeyUp?.(code);
-  }
-
-  private repeatMouse(button: MouseButton): void {
-    if (!this._loop.isRunning) return this.stopMouseRepeat();
-    this._game.handleMouseDown?.(button, this._mouseAt.x, this._mouseAt.y);
-    this.update();
-  }
-
-  private stopMouseRepeat(): void {
-    if (this._mouseRepeat !== null) clearInterval(this._mouseRepeat);
-    this._mouseRepeat = null;
-  }
+  private readonly _onKeyup = (event: KeyboardEvent): void => this._input.keyUp(event);
 
   // Window blur, hidden tab (which doesn't always blur the window) or closed page.
-  private readonly _onBlur = (): void => {
-    this.pause();
-    this.update();
-  };
+  private readonly _onBlur = (): void => this.pause();
 
   // Every pause saves a game in progress.
   private pause(): void {
     this._loop.pause();
-    this._game.releaseKeys?.();
-    this.stopMouseRepeat();
+    this._input.stop();
     this._touch?.reset();
-    // A key let go while the page was blurred never sends its keyup.
-    this._fireHeld.clear();
-    this.save();
-  }
-
-  private save(): void {
-    if (!this._started || this._game.isOver || !this._game.snapshot) return;
-    this._storage.saveGame(this._definition.id, {
-      version: this.saveVersion,
-      settings: this._settings,
-      state: this._game.snapshot(),
-      savedAt: new Date().toISOString(),
-    });
+    if (this._started) this._saved.save(this._game, this._settings);
+    this.update();
   }
 
   // One function for the options box, so its config stays the same between ticks.
@@ -362,9 +236,8 @@ export class GameView extends View {
   // Drops the saved game and builds a fresh one with the current options.
   private startNewGame(): void {
     this._loop.pause();
-    this._game.releaseKeys?.();
-    this.stopMouseRepeat();
-    this._storage.deleteSave(this._definition.id);
+    this._input.stop();
+    this._saved.drop();
     this._game = this._definition.create(this._settings);
     this._loop = new GameLoop(this._game, () => this.update());
     this._started = false;
@@ -372,23 +245,20 @@ export class GameView extends View {
     this._finished = false;
     this._rank = null;
     this.render();
+    this.updateScores();
   }
 
+  // Starts, pauses or resumes; a finished game starts over.
   private togglePlay(): void {
-    if (this._game.isOver) {
-      this._game.reset();
-      this._finished = false;
-      this._rank = null;
-    }
+    // First: a game ended by a key press is over before its loop stops.
+    if (this._game.isOver) this.startNewGame();
+    if (this._loop.isRunning) return this.pause();
     this._started = true;
     this._restored = false;
-    if (this._loop.isRunning) this.pause();
-    else {
-      this._loop.start();
-      // Auto-fire: the touch controls or the keyboard keep the action key pressed.
-      if (isTouchDevice()) this._touch?.resume();
-      else this.resumeFire();
-    }
+    this._loop.start();
+    // Auto-fire: the touch controls or the keyboard keep the action key pressed.
+    if (isTouchDevice()) this._touch?.resume();
+    else this._input.resumeFire();
     this.update();
   }
 
@@ -396,13 +266,13 @@ export class GameView extends View {
   private finish(): void {
     const { id } = this._definition;
     this._finished = true;
-    this._storage.deleteSave(id);
+    this._saved.drop();
     this._rank = this._storage.addScore(id, {
       score: this._game.score,
       level: this._game.level,
       date: new Date().toISOString(),
     });
-    this._scores?.update({ entries: this._storage.scores(id), highlight: this._rank, showLevel: this.showsLevel });
+    this.updateScores();
     // A new score may earn the bonus games: the first time, a banner says so.
     const achievement = this._rank === null ? null : checkScoreReward();
     if (achievement) showRewardBanner(achievement).catch(() => {});
@@ -420,17 +290,23 @@ export class GameView extends View {
     }
 
     this._play?.update(this.playState());
+    this._strip?.update(this.stripConfig());
     this._playToggle?.update({ running: this._loop.isRunning });
     this._stats?.update(this.statsConfig());
     this._options?.update(this.optionsConfig());
   }
 
-  private previewGrid(): Grid | undefined {
-    return this._game.kind === 'grid' ? this._game.preview?.() : undefined;
+  // Apart from update(): reading the stored scores at every tick would be a waste.
+  private updateScores(): void {
+    this._scores?.update(this.scoresConfig());
   }
 
-  private get saveVersion(): number {
-    return this._definition.saveVersion ?? SAVE_VERSION;
+  private scoresConfig(): ScoreTableConfig {
+    return { entries: this._storage.scores(this._definition.id), highlight: this._rank, showLevel: this.showsLevel };
+  }
+
+  private previewGrid(): Grid | undefined {
+    return this._game.kind === 'grid' ? this._game.preview?.() : undefined;
   }
 
   private get showsLevel(): boolean {
@@ -460,7 +336,7 @@ export class GameView extends View {
 
   private playState(): PlayState {
     return {
-      label: this.toggleLabel(),
+      label: toggleLabel({ isOver: this._game.isOver, isRunning: this._loop.isRunning, isStarted: this._started }),
       status: this.statusText(),
       over: this._game.isOver,
       // Only when there is a game to drop: Play again already covers a finished one.
@@ -469,22 +345,15 @@ export class GameView extends View {
     };
   }
 
-  private toggleLabel(): string {
-    if (this._game.isOver) return '↻ Play again';
-    if (this._loop.isRunning) return '⏸ Pause';
-    return this._started ? '▶ Resume' : '▶ Start';
+  private stripConfig(): StatusStripConfig {
+    return { status: this.statusText(), over: this._game.isOver, score: this._game.score };
   }
 
   private statusText(): string {
-    const touch = isTouchDevice();
-    const action = touch ? 'tap ▶' : 'press Space';
-    if (this._game.isOver) {
-      const highScore = this._rank === null ? '' : ` - New high score!`;
-      return `Game over${highScore}`;
-    }
-    if (this._loop.isRunning) return `Playing - ${action} to pause`;
-    if (this._restored) return `${action} to resume`;
-    if (this._started) return `Paused - ${action} to resume`;
-    return touch ? 'Tap ▶ to start' : 'Press Space to start';
+    if (this._game.isOver) return ['Game over', newScoreText(this._rank)].filter(Boolean).join(' - ');
+    if (this._loop.isRunning) return `Playing - ${playAction()} to pause`;
+    if (this._restored) return readyText('resume');
+    if (this._started) return pausedText();
+    return readyText('start');
   }
 }

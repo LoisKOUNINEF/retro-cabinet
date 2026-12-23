@@ -1,9 +1,12 @@
-import {
-  applyFields, approach, choiceOf, cryptoRandom, pickFields,
-  type CanvasGame, type GameDefinition, type GameOption, type KeyHint, type Random, type Snapshot, type TouchLayout,
-} from '../game.js';
+import type { CanvasGame, GameDefinition } from '../game.js';
+import type { KeyHint, TouchLayout } from '../controls.js';
+import { clamp, stepCount, approach } from '../geometry.js';
+import { DIFFICULTY_OPTION, choiceOf, type Difficulty } from '../options.js';
+import { cryptoRandom, type Random } from '../random.js';
+import { applyFields, pickFields, type Snapshot } from '../saving.js';
+import { PaddleInput, bounceAngle } from '../paddle.js';
 import { drawTableTennis } from './table-tennis.draw.js';
-import { AI_X, BALL_SIZE, HEIGHT, PADDLE_HEIGHT, PADDLE_WIDTH, PLAYER_X, WIDTH, type Ball, type Difficulty } from './field.js';
+import { AI_X, BALL_SIZE, HEIGHT, PADDLE_HEIGHT, PADDLE_WIDTH, PLAYER_X, WIDTH, type Ball } from './field.js';
 
 const WIN_POINTS = 11;
 const POINT_SCORE = 100;
@@ -16,8 +19,6 @@ const MAX_SPEED = 420;
 const SPEED_UP = 1.05;
 const SERVE_MS = 1000;
 const SERVE_ANGLE = Math.PI / 6;
-// Steepest return, off a paddle's end.
-const MAX_RETURN_ANGLE = Math.PI / 3;
 // The ball moves at most this far between collision checks: it can't skip a 4-unit paddle.
 const SUBSTEP = 2;
 
@@ -66,7 +67,7 @@ export function aiTarget(difficulty: Difficulty, ball: Ball, error: number, reac
 
 // What a save keeps (held keys and the random source never are).
 const SAVED_FIELDS = [
-  'ball', 'playerY', 'aiY', 'playerPoints', 'aiPoints', 'score', 'isOver', 'serveMs', 'servingTo', 'aiError', 'hits',
+  'ball', 'playerY', 'aiY', 'playerPoints', 'aiPoints', 'score', 'isOver', 'serveMs', 'servingTo', 'aiError',
   'aiReactMs',
 ];
 
@@ -78,9 +79,9 @@ export interface TableTennisOptions {
 export class TableTennis implements CanvasGame {
   get rules(): string[] {
     return [
-      'Goal: first to 11 points wins.',
+      `Goal: first to ${WIN_POINTS} points wins.`,
       'Where the ball hits your paddle sets its angle; it speeds up with each hit.',
-      `Each point scores 100; winning adds ${WIN_BONUS[this.difficulty]}.`,
+      `Each point scores ${POINT_SCORE}; winning adds ${WIN_BONUS[this.difficulty]}.`,
     ];
   }
 
@@ -110,13 +111,9 @@ export class TableTennis implements CanvasGame {
   servingTo: 'player' | 'ai' = 'ai';
   // The AI's aiming mistake, re-rolled for each ball heading its way.
   aiError = 0;
-  // Paddle hits since the serve: each one speeds the ball up.
-  hits = 0;
   // The AI's reaction time left before it starts tracking an incoming ball.
   aiReactMs = 0;
-  private _held = { up: false, down: false };
-  // Where the mouse wants the paddle (its centre), until a key takes over or the game pauses.
-  private _mouseY: number | null = null;
+  private readonly _input = new PaddleInput('ArrowUp', 'ArrowDown');
   private readonly random: Random;
 
   constructor(options: TableTennisOptions = {}) {
@@ -162,23 +159,19 @@ export class TableTennis implements CanvasGame {
   }
 
   handleKey(code: string): void {
-    if (code === 'ArrowUp') this._held.up = true;
-    if (code === 'ArrowDown') this._held.down = true;
+    this._input.press(code);
   }
 
   handleKeyUp(code: string): void {
-    if (code === 'ArrowUp') this._held.up = false;
-    if (code === 'ArrowDown') this._held.down = false;
+    this._input.release(code);
   }
 
   releaseKeys(): void {
-    this._held = { up: false, down: false };
-    this._mouseY = null;
+    this._input.releaseAll();
   }
 
-  // The paddle heads for the mouse at its keyboard speed, so the mouse aims better but reaches no faster.
   handleMouseMove(_x: number, y: number): void {
-    this._mouseY = y;
+    this._input.aimAt(y);
   }
 
   draw(ctx: CanvasRenderingContext2D): void {
@@ -190,15 +183,8 @@ export class TableTennis implements CanvasGame {
     return { you: this.playerPoints, computer: this.aiPoints };
   }
 
-  // A held arrow wins over the mouse, and drops its target: letting go doesn't swing the paddle back.
   private movePlayer(seconds: number): void {
-    const direction = Number(this._held.down) - Number(this._held.up);
-    if (direction !== 0) this._mouseY = null;
-    if (direction === 0 && this._mouseY !== null) {
-      this.playerY = approach(this.playerY, clampPaddle(this._mouseY), PLAYER_SPEED * seconds);
-      return;
-    }
-    this.playerY = clampPaddle(this.playerY + direction * PLAYER_SPEED * seconds);
+    this.playerY = clampPaddle(this._input.move(this.playerY, PLAYER_SPEED * seconds));
   }
 
   private moveAi(seconds: number): void {
@@ -210,7 +196,6 @@ export class TableTennis implements CanvasGame {
   private prepareServe(): void {
     this.ball = { x: WIDTH / 2, y: HEIGHT / 2, vx: 0, vy: 0 };
     this.serveMs = SERVE_MS;
-    this.hits = 0;
   }
 
   private serve(): void {
@@ -223,7 +208,7 @@ export class TableTennis implements CanvasGame {
 
   private moveBall(seconds: number): void {
     const ball = this.ball;
-    const steps = Math.max(1, Math.ceil((Math.hypot(ball.vx, ball.vy) * seconds) / SUBSTEP));
+    const steps = stepCount(Math.hypot(ball.vx, ball.vy) * seconds, SUBSTEP);
     for (let i = 0; i < steps; i++) {
       ball.x += (ball.vx * seconds) / steps;
       ball.y += (ball.vy * seconds) / steps;
@@ -257,7 +242,6 @@ export class TableTennis implements CanvasGame {
     const speed = Math.min(Math.hypot(this.ball.vx, this.ball.vy) * SPEED_UP, MAX_SPEED);
     Object.assign(this.ball, paddleReturn(this.ball.y, paddleY, speed, direction));
     this.ball.x = paddleX + direction * (PADDLE_WIDTH + BALL_SIZE) / 2;
-    this.hits += 1;
     if (direction === 1) this.primeAi();
   }
 
@@ -290,24 +274,16 @@ export class TableTennis implements CanvasGame {
 
 // Brick Breaker's paddle bounce turned sideways: flat off the centre, up to 60° off the ends.
 export function paddleReturn(ballY: number, paddleY: number, speed: number, direction: 1 | -1): { vx: number; vy: number } {
-  const offset = Math.min(Math.max((ballY - paddleY) / (PADDLE_HEIGHT / 2), -1), 1);
-  const angle = offset * MAX_RETURN_ANGLE;
+  const angle = bounceAngle((ballY - paddleY) / (PADDLE_HEIGHT / 2));
   return { vx: direction * speed * Math.cos(angle), vy: speed * Math.sin(angle) };
 }
 
 function clampPaddle(y: number): number {
-  return Math.min(Math.max(y, PADDLE_HEIGHT / 2), HEIGHT - PADDLE_HEIGHT / 2);
+  return clamp(y, PADDLE_HEIGHT / 2, HEIGHT - PADDLE_HEIGHT / 2);
 }
-
-export const TABLE_TENNIS_DIFFICULTY: GameOption<Difficulty> = {
-  key: 'difficulty',
-  label: 'Difficulty',
-  choices: [{ value: 'easy', label: 'Easy' }, { value: 'medium', label: 'Medium' }, { value: 'hard', label: 'Hard' }],
-  defaultValue: 'medium',
-};
 
 export const tableTennisGame: GameDefinition = {
   id: 'table-tennis',
-  options: [TABLE_TENNIS_DIFFICULTY],
-  create: (settings) => new TableTennis({ difficulty: choiceOf(settings, TABLE_TENNIS_DIFFICULTY) }),
+  options: [DIFFICULTY_OPTION],
+  create: (settings) => new TableTennis({ difficulty: choiceOf(settings, DIFFICULTY_OPTION) }),
 };

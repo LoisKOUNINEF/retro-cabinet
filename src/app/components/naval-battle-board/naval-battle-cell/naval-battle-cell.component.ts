@@ -1,6 +1,7 @@
 import { Component, html } from '../../../../core/index.js';
-import { HIT_SPRITE, MISS_SPRITE, type Shot } from '../../../games/bonus/naval-battle/fleet.js';
+import type { Shot } from '../../../games/bonus/naval-battle/fleet.js';
 import { pixelArt } from '../../pixel-art.js';
+import { HIT_SPRITE, MISS_SPRITE } from './marks.js';
 
 // A ship's cell: its bow (start), middle or stern (end), along (h) or across (v) the grid.
 export type Segment = `${'h' | 'v'}-${'start' | 'mid' | 'end'}`;
@@ -16,6 +17,8 @@ export interface NavalBattleCell {
   last: boolean;
   // Under the keyboard cursor.
   cursor: boolean;
+  // On the grid being played: the other one's cells can't be focused.
+  active: boolean;
   disabled: boolean;
   label: string;
   // What a click does: place (or pick up) a ship, or fire.
@@ -51,6 +54,8 @@ export class NavalBattleCellComponent extends Component<HTMLElement, IndexedCell
   }
 
   // The mouse over a cell aims there (the ship's preview follows it while placing).
+  // On a move, not on pointerenter: browsers also send that one when a cell is rebuilt under a
+  // still mouse, which would take the cursor back from the arrow keys.
   protected _aim(): void {
     if (!this.config.disabled && !this.config.cursor) this.config.onSelect(this.config.index, 'aim');
   }

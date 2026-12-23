@@ -1,5 +1,5 @@
 import { html } from '../../../core/index.js';
-import type { GameOption, Settings } from '../../games/game.js';
+import type { GameOption, Settings } from '../../games/options.js';
 import { UpdatableComponent } from '../updatable-component.js';
 import { OptionSelectComponent, type OptionSelect } from './option-select/option-select.component.js';
 

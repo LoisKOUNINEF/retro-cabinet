@@ -1,6 +1,7 @@
-import { MATCHING_PAIRS_OPTIONS, MatchingPairs, matchingPairsGame } from '#root/dist/src/app/games/bonus/matching-pairs/matching-pairs.js';
+import { MatchingPairs } from '#root/dist/src/app/games/bonus/matching-pairs/matching-pairs.js';
+import { MATCHING_PAIRS_OPTIONS, matchingPairsGame } from '#root/dist/src/app/games/bonus/matching-pairs/matching-pairs.definition.js';
 import { FACES } from '#root/dist/src/app/games/bonus/matching-pairs/faces.js';
-import { defaultSettings } from '#root/dist/src/app/games/game.js';
+import { defaultSettings } from '#root/dist/src/app/games/options.js';
 
 // The default reveal time.
 const REVEAL_MS = 1000;
@@ -186,5 +187,16 @@ describe('Matching Pairs', () => {
     expect(config.cards.length).toBe(20);
     expect(config.locked).toBe(false);
     expect(config.turningBack).toBe(false);
+  });
+
+  it('moves by the columns shown, fewer on a narrow screen', () => {
+    const game = deal({ cards: 24 });
+    const layout = { columns: 4, byColumn: false };
+    game.handleKey('ArrowDown', layout);
+    expect(game.cursor).toBe(4);
+    game.handleKey('ArrowLeft', layout);
+    expect(game.cursor).toBe(4);
+    for (let i = 0; i < 9; i++) game.handleKey('ArrowDown', layout);
+    expect(game.cursor).toBe(20);
   });
 });

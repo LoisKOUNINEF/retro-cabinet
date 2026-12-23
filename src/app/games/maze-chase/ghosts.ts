@@ -1,13 +1,47 @@
-import { DOWN, LEFT, RIGHT, UP, pick, samePoint, type Point, type Random } from '../game.js';
-import { isWalkable, stepFrom, type GhostName, type Maze } from './mazes.js';
+import { DOWN, LEFT, RIGHT, UP, samePoint, type Point } from '../geometry.js';
+import { pick, type Random } from '../random.js';
+import { isWalkable, stepFrom, isTunnel, type GhostName, type Maze } from './mazes.js';
+import type { Speeds } from './levels.js';
 
 // Arcade tie-break order when two directions are equally close to the target.
 const PRIORITY = [UP, LEFT, DOWN, RIGHT];
 const WANDERER_SHY_DISTANCE = 8;
+const EYES_SPEED = 150;
 
 export interface Mover {
   position: Point;
   direction: Point;
+}
+
+export interface Ghost {
+  name: GhostName;
+  position: Point;
+  direction: Point;
+  // In the house, roaming the maze, or eaten (eyes heading back to the house).
+  state: 'house' | 'active' | 'eyes';
+  frightened: boolean;
+  // Speed points towards the next step.
+  budget?: number;
+}
+
+export type GhostMode = 'scatter' | 'chase';
+// The chaser speeds up near the end of the maze: not yet, once, twice.
+export type Rush = 0 | 1 | 2;
+
+// What the ghosts need to know to move.
+export interface Hunt {
+  maze: Maze;
+  speeds: Speeds;
+  mode: GhostMode;
+  rush: Rush;
+  runner: Mover;
+  chaser: Mover;
+  random: Random;
+}
+
+export interface GhostStep {
+  from: Point;
+  to: Point;
 }
 
 const ahead = ({ position, direction }: Mover, tiles: number): Point => ({
@@ -65,4 +99,45 @@ export function chooseDirection(maze: Maze, ghost: Mover, target: Point | null, 
   return choices.reduce((best, direction) =>
     distanceSquared(stepFrom(maze, ghost.position, direction), target)
       < distanceSquared(stepFrom(maze, ghost.position, best), target) ? direction : best);
+}
+
+function ghostSpeed(ghost: Ghost, { maze, speeds, rush }: Hunt): number {
+  if (ghost.state === 'eyes') return EYES_SPEED;
+  if (isTunnel(maze, ghost.position)) return speeds.tunnel;
+  if (ghost.frightened) return speeds.ghostFrightened;
+  return ghost.name === 'chaser' && rush ? speeds.rush[rush - 1]! : speeds.ghost;
+}
+
+function ghostTarget(ghost: Ghost, { maze, mode, rush, runner, chaser }: Hunt): Point | null {
+  if (ghost.state === 'eyes') return maze.ghostStarts.chaser;
+  if (ghost.frightened) return null;
+  // A rushing chaser keeps chasing through scatter time.
+  const rushing = ghost.name === 'chaser' && rush > 0;
+  if (mode === 'scatter' && !rushing) return scatterTarget(ghost.name, maze);
+  return chaseTarget(ghost.name, ghost.position, runner, chaser.position, maze);
+}
+
+// Moves a ghost for one tick. Returns the steps it took: none, one or two.
+export function moveGhost(ghost: Ghost, hunt: Hunt): GhostStep[] {
+  const steps: GhostStep[] = [];
+  if (ghost.state === 'house') return steps;
+  const { maze, random } = hunt;
+  ghost.budget = (ghost.budget ?? 0) + ghostSpeed(ghost, hunt);
+  while (ghost.budget >= 100) {
+    ghost.budget -= 100;
+    ghost.direction = chooseDirection(maze, ghost, ghostTarget(ghost, hunt), random);
+    const from = ghost.position;
+    ghost.position = stepFrom(maze, from, ghost.direction);
+    steps.push({ from, to: ghost.position });
+
+    if (ghost.state === 'eyes' && samePoint(ghost.position, maze.ghostStarts.chaser)) ghost.state = 'active';
+  }
+  return steps;
+}
+
+// The board's cell for a ghost; ending: frightened time is nearly over.
+export function ghostCell({ name, state, frightened }: Ghost, ending: boolean): string {
+  if (state === 'eyes') return 'ghost-eyes';
+  if (!frightened) return `ghost-${name}`;
+  return ending ? 'ghost-frightened-ending' : 'ghost-frightened';
 }

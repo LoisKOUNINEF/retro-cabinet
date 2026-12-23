@@ -1,6 +1,7 @@
 import { BonusGameView } from '#root/dist/src/app/views/bonus/bonus-game/bonus-game.view.js';
-import { CAPTURE_MS, SOW_MS, wariGame } from '#root/dist/src/app/games/bonus/wari/wari.js';
-import { codeBreakerGame } from '#root/dist/src/app/games/bonus/code-breaker/code-breaker.js';
+import { CAPTURE_MS, SOW_MS } from '#root/dist/src/app/games/bonus/wari/wari.js';
+import { wariGame } from '#root/dist/src/app/games/bonus/wari/wari.definition.js';
+import { codeBreakerGame } from '#root/dist/src/app/games/bonus/code-breaker/code-breaker.definition.js';
 import { AI_DELAY_MS } from '#root/dist/src/app/games/bonus/turns.js';
 import { Navigation } from '#root/dist/src/core/index.js';
 import { PersistenceService } from '#root/dist/src/app/services/persistence/persistence.service.js';
@@ -85,12 +86,12 @@ describe('BonusGameView', () => {
 
   it('plays a move on a click, shown step by step, then lets the AI think before answering', () => {
     open();
-    expect(view.documentTitle()).toBe('Wari');
+    expect($('h1').textContent).toBe('Wari');
     expect(status()).toBe('Your turn: pick a pit.');
 
     pit(0).click();
     expect(status()).toBe('Sowing…');
-    expect($$('.wari__pit-button').every((button) => button.disabled)).toBeTruthy();
+    expect($$('.wari__pit-button').every((button) => button.getAttribute('aria-disabled') === 'true')).toBeTruthy();
     advanceTimersByTime(SOW_MS);
     expect(seeds().slice(0, 3)).toEqual([0, 5, 4]);
 
@@ -234,17 +235,17 @@ describe('BonusGameView', () => {
     open();
     expect(PersistenceService.getInstance().reward().achievement).toBe('explorer');
   });
-  it('saves the round once the AI has answered, not while it plays, and brings it back on the next visit', () => {
+  it('saves the round on the player\'s move and on the answer, and brings it back on the next visit', () => {
     open();
-    pit(0).click();
     expect(saved()).toBe(null);
+    pit(0).click();
+    expect(saved().state.state.turn).toBe('ai');
     advanceTimersByTime(4 * SOW_MS);
     expect(status()).toBe('Thinking…');
-    expect(saved()).toBe(null);
 
     advanceTimersByTime(AI_DELAY_MS + 8 * SOW_MS);
     expect(status()).toBe('Your turn: pick a pit.');
-    expect(saved()).toBeTruthy();
+    expect(saved().state.state.turn).toBe('player');
     const board = seeds();
 
     view.onExit();
@@ -254,18 +255,44 @@ describe('BonusGameView', () => {
     expect(status()).toBe('Your turn: pick a pit.');
   });
 
-  it('comes back from before the last move when left while the AI plays', () => {
+  it('keeps the last move when left while its seeds are being sown, then lets the AI answer', () => {
     open();
     pit(0).click();
-    advanceTimersByTime(AI_DELAY_MS + 8 * SOW_MS);
-    const board = seeds();
-    pit(1).click();
-    advanceTimersByTime(4 * SOW_MS);
+    advanceTimersByTime(SOW_MS);
 
     view.onExit();
     view.destroy();
     open();
-    expect(seeds()).toEqual(board);
+    expect(seeds()).toEqual([0, 5, 5, 5, 5, 4, 4, 4, 4, 4, 4, 4]);
+    expect(status()).toBe('Thinking…');
+    advanceTimersByTime(AI_DELAY_MS + 8 * SOW_MS);
+    expect(status()).toBe('Your turn: pick a pit.');
+  });
+
+  it('records a win once when left during the winning move', () => {
+    open(nearWin);
+    pit(5).click();
+    advanceTimersByTime(SOW_MS);
+    view.onExit();
+    view.destroy();
+    expect(storage().tally('wari', 'medium').wins).toBe(0);
+
+    open();
+    expect(status()).toContain('You win');
+    expect(stat('wins')).toBe('1');
+    expect(saved()).toBe(null);
+    view.onExit();
+    view.destroy();
+    open();
+    expect(seeds()).toEqual(FRESH);
+    expect(storage().tally('wari', 'medium').wins).toBe(1);
+  });
+
+  it('saves nothing for a round not played yet, whatever key is pressed', () => {
+    open();
+    press('KeyQ');
+    view.onExit();
+    expect(saved()).toBe(null);
   });
 
   it('saves on each move of the player that leaves the round waiting for them', () => {
@@ -299,7 +326,7 @@ describe('BonusGameView', () => {
   });
 
   it('starts over on a corrupt save, or one whose options are outdated', () => {
-    storage().saveGame('wari', { version: 7, settings: {}, state: { nope: true }, savedAt: '' });
+    storage().saveGame('wari', { version: 7, settings: {}, state: { nope: true } });
     open();
     expect(seeds()).toEqual(FRESH);
     expect(saved()).toBe(null);
@@ -369,5 +396,75 @@ describe('BonusGameView', () => {
     open();
     expect($('.game__layout > .game__panel')).toBeTruthy();
     expect($('a11y-drawer')).toBeFalsy();
+  });
+
+  // A click as browsers send it: the button takes the focus, then the click says what made it ('' for a key).
+  const clickWith = (pointerType, button) => {
+    button.focus();
+    button.dispatchEvent(new window.PointerEvent('click', { pointerType, bubbles: true, cancelable: true }));
+  };
+
+  it('gives Enter back to the cursor after a mouse click on the board, New round or the header\'s New', () => {
+    open();
+    [() => pit(0), () => $('.game__toggle'), () => $('.game__header-new')].forEach((button) => {
+      clickWith('mouse', button());
+      expect(document.activeElement).toBe(document.body);
+      advanceTimersByTime(AI_DELAY_MS + 12 * SOW_MS);
+    });
+  });
+
+  it('leaves the focus on a button clicked with a key or a finger, or outside the board', () => {
+    open();
+    clickWith('', $('.game__toggle'));
+    expect(document.activeElement).toBe($('.game__toggle'));
+    clickWith('touch', $('.game__toggle'));
+    expect(document.activeElement).toBe($('.game__toggle'));
+    clickWith('mouse', $('.game__panel select'));
+    expect(document.activeElement).toBe($('.game__panel select'));
+  });
+
+  it('leaves the keys to the HUD drawer while it is open', () => {
+    const phone = stubPhone();
+    open();
+    $('.game__hud-toggle').click();
+    press('Digit1');
+    expect(status()).toBe('Your turn: pick a pit.');
+
+    $('#game-hud').open = false;
+    press('Digit1');
+    expect(status()).toBe('Sowing…');
+    phone.restore();
+  });
+
+  it('shows the status in the strip under the header, without a score', () => {
+    open();
+    expect($('.status-strip__status').textContent).toBe('Your turn: pick a pit.');
+    expect($('.status-strip__score')).toBe(null);
+    press('Digit1');
+    expect($('.status-strip__status').textContent).toBe('Sowing…');
+  });
+
+  // See GameView: a prerendered page's round isn't the player's.
+  it('shows its round once entered', () => {
+    view = new BonusGameView(wariGame, () => 0);
+    view.render();
+    expect(view.getElement().matches('.game-view--live')).toBe(false);
+    view.onEnter();
+    expect(view.getElement().matches('.game-view--live')).toBe(true);
+  });
+
+  it('words the end of a round for the device', () => {
+    const win = () => {
+      open(nearWin);
+      pit(5).click();
+      advanceTimersByTime(SOW_MS + CAPTURE_MS);
+      return status();
+    };
+    expect(win()).toBe('You take 2. You win 25 to 18! Press Enter or New round to play again.');
+    view.onExit();
+    view.destroy();
+    document.documentElement.classList.add('touch');
+    expect(win()).toBe('You take 2. You win 25 to 18! Tap New to play again.');
+    document.documentElement.classList.remove('touch');
   });
 });

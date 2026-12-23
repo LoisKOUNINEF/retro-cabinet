@@ -1,8 +1,7 @@
-import { pick, type GameOption, type Random } from '../../game.js';
-import { DIFFICULTY_OPTION, FIRST_OPTION, MISTAKE_CHANCE, type Difficulty } from '../turns.js';
+import type { Difficulty } from '../../options.js';
+import { pick, type Random } from '../../random.js';
+import { MISTAKE_CHANCE } from '../turns.js';
 import { legalMoves, other, play, resultOf, type WariState } from './rules.js';
-
-export const WARI_OPTIONS: GameOption[] = [DIFFICULTY_OPTION, FIRST_OPTION];
 
 // Hard looks this many moves ahead (its own and the player's).
 export const SEARCH_DEPTH = 6;

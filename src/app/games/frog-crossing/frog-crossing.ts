@@ -1,14 +1,23 @@
-import {
-  applyFields, cryptoRandom, ARROW_DIRECTIONS, directionName, isOn, levelFrom, levelOption, livesFrom, livesOption, onOff, overlaps, pick, pickFields, UP,
-  type CanvasGame, type GameDefinition, type Point, type Random, type Rect, type Snapshot,
-  ARROW_CODES,
-  type KeyHint, type MouseButton, type MouseWheel,
-} from '../game.js';
+import type { CanvasGame, GameDefinition } from '../game.js';
+import { ARROW_DIRECTIONS, ARROW_CODES, type KeyHint, type MouseButton, type MouseWheel } from '../controls.js';
+import { clamp, directionName, overlaps, UP, type Point, type Rect } from '../geometry.js';
+import { levelFrom, levelOption } from '../levels.js';
+import { isOn, livesFrom, livesOption, onOff } from '../options.js';
+import { cryptoRandom, type Random } from '../random.js';
+import { applyFields, pickFields, type Snapshot } from '../saving.js';
 import { drawFrogCrossing } from './frog-crossing.draw.js';
 import {
-  BAYS, DIVE_CYCLE_MS, DIVE_UNDER_MS, HEIGHT, HOME_ROW, LANES, MEDIAN_ROW, START_ROW, TILE, TIME_LIMIT, WIDTH,
-  isRiver, laneObjects, objectRects, type LaneObject,
+  BAYS, DIVE_CYCLE_MS, DIVE_UNDER_MS, HEIGHT, HOME_ROW, LANES, START_ROW, TILE, TIME_LIMIT, WIDTH, isRiver,
+  laneObjects, objectRects, LOG_LANE, type LaneObject, type LaneRect,
 } from './field.js';
+import { FLY_EVERY_MS, newFly, ageFly, type Fly } from './fly.js';
+import { BAY_CROCODILE_EVERY_MS, newBayCrocodile, ageBayCrocodile, isDeadly, type BayCrocodile } from './bay-crocodile.js';
+import { LADY_EVERY_MS, newLadyFrog, hasLeft, ladyFrogRect, type LadyFrog } from './lady-frog.js';
+import {
+  newMedianSnake, newLogSnake, moveMedianSnake, moveLogSnake, medianSnakeRects, logSnakeRects, type MedianSnake,
+  type LogSnake, type SnakeRects,
+} from './snakes.js';
+import { OTTER_EVERY_MS, newOtter, moveOtter, otterRect, type Otter } from './otter.js';
 
 const LIVES = 3;
 const STEP_POINTS = 10;
@@ -25,12 +34,6 @@ export const DYING_MS = 1000;
 // A car hits the frog when it overlaps the frog's body (not its outer pixels).
 const FROG_INSET = 2;
 
-// Bonuses: the fly waits in an empty bay; the lady frog rides a log of the row by the median.
-const FLY_EVERY_MS: [number, number] = [6000, 10_000];
-export const FLY_STAYS_MS = 4000;
-const LADY_EVERY_MS: [number, number] = [15_000, 25_000];
-export const LADY_LANE = LANES.findIndex((lane) => lane.row === 5);
-
 // Hazards come with the levels, as in the arcade (its exact timings aren't published:
 // these are estimates).
 export const HAZARDS_FROM = { crocodile: 2, bayCrocodile: 2, snake: 2, logSnake: 3, otters: 3 };
@@ -38,21 +41,8 @@ export type Hazard = keyof typeof HAZARDS_FROM;
 // The river crocodile's jaws open for the end of each cycle: its head then bites.
 export const JAWS_CYCLE_MS = 2000;
 const JAWS_OPEN_MS = 800;
-// The bay crocodile peeks (harmless), then comes out (deadly), then leaves.
-const BAY_CROCODILE_EVERY_MS: [number, number] = [8000, 12_000];
-export const BAY_CROCODILE_PEEK_MS = 1500;
-export const BAY_CROCODILE_OUT_MS = 3000;
-// Snakes: a head and a tail, one tile each; only the head bites.
-export const SNAKE_SPEED = 24;
-export const SNAKE_LENGTH = 2 * TILE;
-// The log snake crawls along this log of the LADY_LANE row.
-const SNAKE_LOG = 1;
-// Otters swim across a river row, against its flow.
-const OTTER_EVERY_MS: [number, number] = [10_000, 15_000];
-export const OTTER_SPEED = 60;
 
 const LANE_OBJECTS: LaneObject[][] = LANES.map(laneObjects);
-const RIVER_LANES = LANES.flatMap((lane, i) => (isRiver(lane.kind) ? [i] : []));
 
 export interface FrogCrossingOptions {
   firstLevel?: number;
@@ -88,11 +78,11 @@ const SAVED_FIELDS = [
 export class FrogCrossing implements CanvasGame {
   get rules(): string[] {
     return [
-      'Goal: bring a frog home to each of the 5 bays.',
+      `Goal: bring a frog home to each of the ${BAYS.length} bays.`,
       'Dodge the cars, ride logs and turtles across the river: the water drowns.',
-      'A fly or the lady frog brought home gives 200 more.',
+      `A fly or the lady frog brought home gives ${BONUS_POINTS} more.`,
       'Full bays raise the level, with new dangers.',
-      ...(this.options.timeLimit ? ['Each frog has 60 seconds; time left scores 10 a second.'] : []),
+      ...(this.options.timeLimit ? [`Each frog has ${TIME_LIMIT / 1000} seconds; time left scores ${TIME_POINTS} a second.`] : []),
       ...(this.options.divingTurtles ? ['Some turtles dive: get off in time.'] : []),
     ];
   }
@@ -118,19 +108,14 @@ export class FrogCrossing implements CanvasGame {
   timeLeft = TIME_LIMIT;
   // While > 0, the frog lies splatted and everything waits.
   dyingMs = 0;
-  // The fly, in bay `bay`, for `ms` more.
-  fly: { bay: number; ms: number } | null = null;
-  // The lady frog, riding object `object` of the LADY_LANE row, until the frog picks her up.
-  lady: { object: number } | null = null;
+  fly: Fly | null = null;
+  // The lady frog, on her log until the frog picks her up.
+  lady: LadyFrog | null = null;
   ladyOnBack = false;
-  // In bay `bay`, out for `ms` so far (peeking, then deadly).
-  bayCrocodile: { bay: number; ms: number } | null = null;
-  // Along the median: x is the snake's left end.
-  snake: { x: number; direction: 1 | -1 } | null = null;
-  // On a log of the LADY_LANE row: `along` px from the log's left end.
-  logSnake: { object: number; along: number; direction: 1 | -1 } | null = null;
-  // Swimming across a river row.
-  otter: { row: number; x: number; direction: 1 | -1 } | null = null;
+  bayCrocodile: BayCrocodile | null = null;
+  snake: MedianSnake | null = null;
+  logSnake: LogSnake | null = null;
+  otter: Otter | null = null;
   // Game time, for the diving turtles' cycle.
   private _clockMs = 0;
   // Furthest row reached by this frog: only new rows score.
@@ -215,8 +200,8 @@ export class FrogCrossing implements CanvasGame {
 
     const { x, row } = this.frog;
     this.frog = {
-      x: Math.min(Math.max(x + direction.x * TILE, 0), WIDTH - TILE),
-      row: Math.min(Math.max(row + direction.y, HOME_ROW), START_ROW),
+      x: clamp(x + direction.x * TILE, 0, WIDTH - TILE),
+      row: clamp(row + direction.y, HOME_ROW, START_ROW),
       facing: directionName(direction),
     };
     this.hop = { fromX: x, fromRow: row, ms: 0 };
@@ -262,7 +247,7 @@ export class FrogCrossing implements CanvasGame {
   }
 
   // Lane i's objects where they are now, with whether each is under water.
-  laneRects(i: number): { rect: Rect; object: LaneObject; index: number }[] {
+  laneRects(i: number): LaneRect[] {
     const lane = LANES[i]!;
     return LANE_OBJECTS[i]!.flatMap((object, index) =>
       objectRects(object, lane.row, this.offsets[i] ?? 0).map((rect) => ({ rect, object, index })));
@@ -295,30 +280,24 @@ export class FrogCrossing implements CanvasGame {
   }
 
   get bayCrocodileOut(): boolean {
-    return (this.bayCrocodile?.ms ?? 0) >= BAY_CROCODILE_PEEK_MS;
+    return isDeadly(this.bayCrocodile);
   }
 
   // Each snake's head and tail.
-  get snakeRects(): { head: Rect; tail: Rect }[] {
-    const snakes: { x: number; y: number; direction: 1 | -1 }[] = [];
-    if (this.snake) snakes.push({ ...this.snake, y: MEDIAN_ROW * TILE });
-    const log = this.logSnakeLog;
-    if (this.logSnake && log) snakes.push({ x: log.x + this.logSnake.along, y: log.y, direction: this.logSnake.direction });
-    return snakes.map(({ x, y, direction }) => {
-      const front = { x: direction === 1 ? x + TILE : x, y, width: TILE, height: TILE };
-      return { head: front, tail: { ...front, x: direction === 1 ? x : x + TILE } };
-    });
+  get snakeRects(): SnakeRects[] {
+    return [
+      ...(this.snake ? [medianSnakeRects(this.snake)] : []),
+      ...(this.logSnake ? logSnakeRects(this.logSnake, this.laneRects(LOG_LANE)) : []),
+    ];
   }
 
   get otterRect(): Rect | null {
-    return this.otter && { x: this.otter.x, y: this.otter.row * TILE, width: TILE, height: TILE };
+    return this.otter && otterRect(this.otter);
   }
 
   // The lady frog's rect while she waits on her log.
   get ladyRect(): Rect | null {
-    if (!this.lady) return null;
-    const log = this.laneRects(LADY_LANE).find(({ index }) => index === this.lady!.object)?.rect;
-    return log ? { x: log.x + (log.width - TILE) / 2, y: log.y, width: TILE, height: TILE } : null;
+    return this.lady && ladyFrogRect(this.lady, this.laneRects(LOG_LANE));
   }
 
   private laneSpeed(i: number): number {
@@ -333,11 +312,6 @@ export class FrogCrossing implements CanvasGame {
       this.offsets[i] = ((this.offsets[i] ?? 0) + distance) % WIDTH;
       if (!this.hop && lane.row === this.frog.row && isRiver(lane.kind)) this.frog.x += distance;
     });
-  }
-
-  // The log the log snake crawls on (its first rect when it straddles an edge).
-  private get logSnakeLog(): Rect | null {
-    return this.laneRects(LADY_LANE).find(({ index }) => index === this.logSnake?.object)?.rect ?? null;
   }
 
   // Carried off the field, in the water, under a vehicle, or caught by a hazard.
@@ -375,7 +349,7 @@ export class FrogCrossing implements CanvasGame {
 
   private pickUpLady(): void {
     const lady = this.ladyRect;
-    if (!lady || this.frog.row !== LANES[LADY_LANE]!.row) return;
+    if (!lady || this.frog.row !== LANES[LOG_LANE]!.row) return;
     if (Math.abs(this.frog.x - lady.x) >= TILE) return;
     this.lady = null;
     this.ladyOnBack = true;
@@ -414,18 +388,16 @@ export class FrogCrossing implements CanvasGame {
     this.resetFrog();
   }
 
-  // The fly turns up in a random empty bay now and then, and stays a few seconds.
+  // The fly turns up in a random empty bay now and then (never the crocodile's), and stays a few seconds.
   private updateFly(dt: number): void {
     if (this.fly) {
-      this.fly.ms -= dt;
-      if (this.fly.ms <= 0) this.fly = null;
+      this.fly = ageFly(this.fly, dt);
       return;
     }
     this._flyInMs -= dt;
     if (this._flyInMs > 0) return;
     this._flyInMs = this.between(FLY_EVERY_MS);
-    const empty = this.emptyBays().filter((bay) => bay !== this.bayCrocodile?.bay);
-    if (empty.length) this.fly = { bay: pick(empty, this.random), ms: FLY_STAYS_MS };
+    this.fly = newFly(this.emptyBays().filter((bay) => bay !== this.bayCrocodile?.bay), this.random);
   }
 
   private emptyBays(): number[] {
@@ -435,79 +407,52 @@ export class FrogCrossing implements CanvasGame {
   // From its level, a crocodile now and then peeks out of an empty bay (never the fly's).
   private updateBayCrocodile(dt: number): void {
     if (this.bayCrocodile) {
-      this.bayCrocodile.ms += dt;
-      if (this.bayCrocodile.ms >= BAY_CROCODILE_PEEK_MS + BAY_CROCODILE_OUT_MS) this.bayCrocodile = null;
+      this.bayCrocodile = ageBayCrocodile(this.bayCrocodile, dt);
       return;
     }
     if (!this.hasHazard('bayCrocodile')) return;
     this._bayCrocodileInMs -= dt;
     if (this._bayCrocodileInMs > 0) return;
     this._bayCrocodileInMs = this.between(BAY_CROCODILE_EVERY_MS);
-    const empty = this.emptyBays().filter((bay) => bay !== this.fly?.bay);
-    if (empty.length) this.bayCrocodile = { bay: pick(empty, this.random), ms: 0 };
+    this.bayCrocodile = newBayCrocodile(this.emptyBays().filter((bay) => bay !== this.fly?.bay), this.random);
   }
 
   // The snakes their level brings, if not already out.
   private addHazards(): void {
-    if (this.hasHazard('snake') && !this.snake) this.snake = { x: -SNAKE_LENGTH, direction: 1 };
-    if (this.hasHazard('logSnake') && !this.logSnake) this.logSnake = { object: SNAKE_LOG, along: 0, direction: 1 };
+    if (this.hasHazard('snake') && !this.snake) this.snake = newMedianSnake();
+    if (this.hasHazard('logSnake') && !this.logSnake) this.logSnake = newLogSnake();
   }
 
-  // The median snake leaves one edge and comes back in at the other; the log snake
-  // crawls to and fro along its log, which carries it.
   private moveSnakes(seconds: number): void {
-    const distance = SNAKE_SPEED * seconds;
-    if (this.snake) {
-      this.snake.x += this.snake.direction * distance;
-      if (this.snake.x > WIDTH) this.snake.x = -SNAKE_LENGTH;
-      if (this.snake.x < -SNAKE_LENGTH) this.snake.x = WIDTH;
-    }
-    const log = this.logSnakeLog;
-    if (this.logSnake && log) {
-      const end = log.width - SNAKE_LENGTH;
-      this.logSnake.along += this.logSnake.direction * distance;
-      if (this.logSnake.along >= end) {
-        this.logSnake.along = end;
-        this.logSnake.direction = -1;
-      }
-      if (this.logSnake.along <= 0) {
-        this.logSnake.along = 0;
-        this.logSnake.direction = 1;
-      }
-    }
+    if (this.snake) this.snake = moveMedianSnake(this.snake, seconds);
+    const log = this.laneRects(LOG_LANE).find(({ index }) => index === this.logSnake?.object);
+    if (this.logSnake && log) this.logSnake = moveLogSnake(this.logSnake, log.rect.width, seconds);
   }
 
   // From its level, an otter now and then swims across a river row, against its flow.
   private updateOtter(dt: number): void {
     if (this.otter) {
-      this.otter.x += this.otter.direction * OTTER_SPEED * (dt / 1000);
-      if (this.otter.x < -TILE || this.otter.x > WIDTH) this.otter = null;
+      this.otter = moveOtter(this.otter, dt / 1000);
       return;
     }
     if (!this.hasHazard('otters')) return;
     this._otterInMs -= dt;
     if (this._otterInMs > 0) return;
     this._otterInMs = this.between(OTTER_EVERY_MS);
-    const lane = LANES[pick(RIVER_LANES, this.random)]!;
-    const direction = lane.direction === 1 ? -1 : 1;
-    this.otter = { row: lane.row, x: direction === 1 ? -TILE : WIDTH, direction };
+    this.otter = newOtter(this.random);
   }
 
   // The lady frog boards a log, and leaves with it at the edge.
   private updateLady(dt: number): void {
     if (this.lady) {
-      const log = this.laneRects(LADY_LANE).filter(({ index }) => index === this.lady!.object);
-      if (log.length > 1) this.lady = null;
+      if (hasLeft(this.lady, this.laneRects(LOG_LANE))) this.lady = null;
       return;
     }
     if (this.ladyOnBack) return;
     this._ladyInMs -= dt;
     if (this._ladyInMs > 0) return;
     this._ladyInMs = this.between(LADY_EVERY_MS);
-    // A whole log on screen, without the log snake.
-    const logs = this.laneRects(LADY_LANE).filter(({ rect, index }) =>
-      rect.x >= 0 && rect.x + rect.width <= WIDTH && index !== this.logSnake?.object);
-    if (logs.length) this.lady = { object: pick(logs, this.random).index };
+    this.lady = newLadyFrog(this.laneRects(LOG_LANE), this.logSnake?.object, this.random);
   }
 
   private addScore(points: number): void {

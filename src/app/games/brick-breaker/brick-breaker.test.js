@@ -262,6 +262,24 @@ describe('Brick Breaker', () => {
     });
   });
 
+  it('catches a capsule by its edge, but not one just beside the paddle', () => {
+    const game = new BrickBreaker({ powerUps: true });
+    const lives = () => game.lives;
+    const drop = (x) => {
+      game.capsule = { x, y: PADDLE_Y - 8, kind: 'P' };
+      game.tick(100);
+    };
+
+    // A capsule is 16 wide: 2 units of it are over the paddle, on either side.
+    drop(game.paddle.x - 14);
+    expect(lives()).toBe(4);
+    drop(game.paddle.x + game.paddle.width - 2);
+    expect(lives()).toBe(5);
+    drop(game.paddle.x - 16);
+    drop(game.paddle.x + game.paddle.width);
+    expect(lives()).toBe(5);
+  });
+
   it('slows the ball with the S capsule', () => {
     const game = setUp(new BrickBreaker({ powerUps: true }), [], { x: 40, y: 150, vy: -140 });
     game.capsule = { x: game.paddle.x + 8, y: PADDLE_Y - 8, kind: 'S' };
@@ -341,5 +359,14 @@ describe('Brick Breaker', () => {
       { action: 'Move', codes: ['ArrowLeft', 'ArrowRight'] },
       { action: 'Launch', codes: ['ArrowUp', 'KeyZ', 'KeyW'] },
     ]);
+  });
+
+  it('bounces off the brick it overlaps most: a flat wall never turns it sideways', () => {
+    // Just left of the joint, the ball barely touches the right brick, listed first.
+    const game = setUp(new BrickBreaker(), [brick(116, 40), brick(100, 40)], { x: 114, y: 51.5, vx: 20, vy: -140 });
+    for (let i = 0; i < 4; i++) game.tick(16);
+    expect(game.balls[0].vx).toBe(20);
+    expect(game.balls[0].vy).toBe(140);
+    expect(game.bricks.map(({ x }) => x)).toEqual([116, SPARE.x]);
   });
 });

@@ -44,7 +44,7 @@
   gap: calc(var(--peg) / 6);
   padding: 0.15rem 0.5rem;
   border-radius: 6px;
-  background: #000;
+  background: var(--board);
 
   &--code {
     margin-bottom: 0.3rem;

@@ -1,7 +1,7 @@
-import {
-  BAY_CROCODILE_OUT_MS, BAY_CROCODILE_PEEK_MS, DYING_MS, FLY_STAYS_MS, FrogCrossing, HOP_MS, JAWS_CYCLE_MS, SNAKE_LENGTH,
-  frogCrossingGame,
-} from '#root/dist/src/app/games/frog-crossing/frog-crossing.js';
+import { DYING_MS, FrogCrossing, HOP_MS, JAWS_CYCLE_MS, frogCrossingGame } from '#root/dist/src/app/games/frog-crossing/frog-crossing.js';
+import { BAY_CROCODILE_OUT_MS, BAY_CROCODILE_PEEK_MS } from '#root/dist/src/app/games/frog-crossing/bay-crocodile.js';
+import { FLY_STAYS_MS } from '#root/dist/src/app/games/frog-crossing/fly.js';
+import { SNAKE_LENGTH } from '#root/dist/src/app/games/frog-crossing/snakes.js';
 import {
   BAYS, DIVE_UNDER_MS, HEIGHT, LANES, TILE, WIDTH, laneObjects, objectRects,
 } from '#root/dist/src/app/games/frog-crossing/field.js';
@@ -437,7 +437,7 @@ describe('Frog Crossing', () => {
 
     it('slithers a snake along the median, wrapping around the edges', () => {
       const game = newGame({ firstLevel: 2 });
-      expect(game.snake).toEqual({ x: -SNAKE_LENGTH, direction: 1 });
+      expect(game.snake).toEqual({ x: -SNAKE_LENGTH });
 
       game.tick(1000);
       expect(game.snake.x).toBe(-SNAKE_LENGTH + 24);
@@ -451,7 +451,7 @@ describe('Frog Crossing', () => {
       const bitten = (x) => {
         const game = newGame({ firstLevel: 2 });
         // Head 116..132, tail 100..116.
-        game.snake = { x: 100, direction: 1 };
+        game.snake = { x: 100 };
         game.frog = { x, row: 6, facing: 'up' };
         game.tick(1);
         return game.lives === 2;
@@ -520,5 +520,22 @@ describe('Frog Crossing', () => {
       for (let i = 0; i < 30; i++) { game.tick(16); copy.tick(16); }
       expect(copy.snapshot()).toEqual(game.snapshot());
     });
+  });
+
+  it('has the log snake on both parts of a log that crosses the edge', () => {
+    const game = newGame({ firstLevel: 3 });
+    const row5 = lane(5);
+    const parts = () => game.laneRects(row5).filter(({ index }) => index === 1).map(({ rect }) => rect);
+    while (parts().length < 2) game.offsets[row5] += 1;
+    game.offsets[row5] += 50;
+    expect(parts().length).toBe(2);
+    game.logSnake = { object: 1, along: 20, direction: 1 };
+    const heads = game.snakeRects.filter(({ head }) => head.y === 5 * TILE).map(({ head }) => head);
+    expect(heads.map(({ x }) => x)).toEqual(parts().map(({ x }) => x + 20 + TILE));
+
+    const shown = heads.find(({ x }) => x >= 0 && x < WIDTH - TILE);
+    game.frog = { x: shown.x, row: 5, facing: 'up' };
+    game.tick(1);
+    expect(game.lives).toBe(2);
   });
 });

@@ -1,11 +1,11 @@
-import type { Random } from '../../game.js';
+import type { Random } from '../../random.js';
 import type { Sprite } from '../../sprites.js';
 
 export const DIE_SIDES = 6;
 
 export const rollDie = (random: Random) => Math.floor(random() * DIE_SIDES) + 1;
 
-const sum = (numbers: readonly number[]) => numbers.reduce((total, n) => total + n, 0);
+export const sum = (numbers: readonly number[]) => numbers.reduce((total, n) => total + n, 0);
 
 // Every set of `open` tiles adding up to `total`, each in `open`'s order.
 export function combinations(open: readonly number[], total: number): number[][] {

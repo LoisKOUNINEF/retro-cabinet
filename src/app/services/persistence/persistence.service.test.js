@@ -1,9 +1,11 @@
 import { PersistenceService } from '#root/dist/src/app/services/persistence/persistence.service.js';
-import { SAVE_VERSION, levelOption, onOff } from '#root/dist/src/app/games/game.js';
+import { levelOption } from '#root/dist/src/app/games/levels.js';
+import { onOff } from '#root/dist/src/app/games/options.js';
+import { SAVE_VERSION } from '#root/dist/src/app/games/saving.js';
 
 const OPTIONS = [levelOption, onOff('time', 'Time limit')];
 const entry = (score, level = 1) => ({ score, level, date: '2026-10-16T10:00:00.000Z' });
-const save = (version = SAVE_VERSION) => ({ version, settings: { level: '2' }, state: { score: 40 }, savedAt: '2026-10-16T10:00:00.000Z' });
+const save = (version = SAVE_VERSION) => ({ version, settings: { level: '2' }, state: { score: 40 } });
 
 describe('PersistenceService', () => {
   let storage;
@@ -102,7 +104,8 @@ describe('PersistenceService', () => {
 
     expect(() => storage.saveGame('falling-blocks', save())).not.toThrow();
     expect(() => storage.deleteSave('falling-blocks')).not.toThrow();
-    expect(storage.addScore('falling-blocks', entry(100))).toBe(0);
+    // Not kept: no rank to announce, no line to highlight.
+    expect(storage.addScore('falling-blocks', entry(100))).toBe(null);
     expect(storage.savedGame('falling-blocks')).toBe(null);
     expect(storage.settings('falling-blocks', OPTIONS)).toEqual({ level: '1', time: 'off' });
 

@@ -1,12 +1,14 @@
-import { TicTacToeBoardComponent, type TicTacToeBoardConfig } from '../../../components/tictactoe-board/tictactoe-board.component.js';
-import type { TallyResult } from '../../../services/persistence/persistence.service.js';
-import { applyFields, choiceOf, pickFields, type Random, type Settings, type Snapshot, ARROW_CODES, PICK_CODES, type KeyHint } from '../../game.js';
-import { clickHint, type BonusGame, type BonusGameDefinition } from '../bonus-game.js';
-import { AI_DELAY_MS } from '../turns.js';
-import { DIFFICULTY_OPTION, FIRST_OPTION, MARK_OPTION, TICTACTOE_OPTIONS, chooseMove, type Difficulty } from './ai.js';
+import type { TallyResult } from '../../results.js';
+import { ARROW_CODES, PICK_CODES, type KeyHint } from '../../controls.js';
+import type { Random } from '../../random.js';
+import { applyFields, pickFields, type Snapshot } from '../../saving.js';
+import { clickHint, type BonusGame } from '../bonus-game.js';
+import { arrowTarget } from '../grid.js';
+import { OpponentTurn } from '../opponent-turn.js';
+import { chooseMove } from './ai.js';
+import type { Difficulty } from '../../options.js';
 import { TicTacToe, other, type Mark } from './tictactoe.js';
 
-export { AI_DELAY_MS };
 const CENTRE = 4;
 
 export interface NoughtsCrossesOptions {
@@ -16,7 +18,7 @@ export interface NoughtsCrossesOptions {
   random: Random;
 }
 
-// Saved while it's the player's turn: the TicTacToe's fields, and the round's own.
+// Saved: the TicTacToe's fields, and the round's own.
 const GAME_FIELDS = ['board', 'turn', 'result', 'winLine'];
 const SAVED_FIELDS = ['cursor'];
 
@@ -31,13 +33,12 @@ export class NoughtsCrosses implements BonusGame {
   readonly game: TicTacToe;
   // Keyboard cursor, as a cell index.
   cursor = CENTRE;
-  // Time left before the AI plays, while it's its turn.
-  private _aiWait: number | null = null;
+  private readonly _opponent = new OpponentTurn(() => this.aiPlays());
 
   constructor(private readonly options: NoughtsCrossesOptions) {
     const { playerMark, aiFirst } = options;
     this.game = new TicTacToe(aiFirst ? other(playerMark) : playerMark);
-    if (aiFirst) this._aiWait = AI_DELAY_MS;
+    if (aiFirst) this._opponent.start();
   }
 
   get playerMark(): Mark {
@@ -60,17 +61,11 @@ export class NoughtsCrosses implements BonusGame {
   }
 
   get status(): string {
-    const again = ' Press Enter or New round to play again.';
     const { result } = this.game;
-    if (result === 'draw') return `Draw.${again}`;
-    if (result === this.playerMark) return `I win!${again}`;
-    if (result) return `Evil Me wins.${again}`;
+    if (result === 'draw') return 'Draw.';
+    if (result === this.playerMark) return 'I win!';
+    if (result) return 'Evil Me wins.';
     return this.locked ? 'Evil Me is thinking…' : `My turn (${this.playerMark}).`;
-  }
-
-  // The player's turn, with the AI's move done.
-  get awaitsPlayer(): boolean {
-    return !this.locked && this._aiWait === null;
   }
 
   snapshot(): Snapshot {
@@ -80,27 +75,26 @@ export class NoughtsCrosses implements BonusGame {
   restore(snapshot: Snapshot): void {
     applyFields(this, snapshot, SAVED_FIELDS);
     applyFields(this.game, snapshot['game'] as Snapshot, GAME_FIELDS);
-    // Saved on the player's turn; should it be the AI's, it plays again.
-    this._aiWait = this.locked && !this.isOver ? AI_DELAY_MS : null;
+    this._opponent.resume(this.locked && !this.isOver);
   }
 
   nextTickIn(): number | null {
-    return this._aiWait;
+    return this._opponent.wait;
   }
 
   tick(dt: number): void {
-    if (this._aiWait === null) return;
-    this._aiWait -= dt;
-    if (this._aiWait > 0) return;
-    this._aiWait = null;
-    const { board, turn } = this.game;
-    this.game.play(chooseMove(board, turn, this.options.difficulty, this.options.random));
+    this._opponent.tick(dt);
   }
 
   select(index: number): void {
     if (this.locked || !this.game.play(index)) return;
     this.cursor = index;
-    if (!this.game.result) this._aiWait = AI_DELAY_MS;
+    if (!this.game.result) this._opponent.start();
+  }
+
+  private aiPlays(): void {
+    const { board, turn } = this.game;
+    this.game.play(chooseMove(board, turn, this.options.difficulty, this.options.random));
   }
 
   handleKey(code: string): boolean {
@@ -108,41 +102,9 @@ export class NoughtsCrosses implements BonusGame {
       this.select(this.cursor);
       return true;
     }
-    const cursor = this.movedCursor(code);
-    if (cursor === null) return false;
-    this.cursor = cursor;
+    const target = arrowTarget(code, this.cursor, this.game.board.length, { columns: 3 });
+    if (target === null) return false;
+    this.cursor = target;
     return true;
   }
-
-  // The cursor after an arrow key, staying on the board; null for other keys.
-  private movedCursor(code: string): number | null {
-    const row = Math.floor(this.cursor / 3);
-    const col = this.cursor % 3;
-    switch (code) {
-      case 'ArrowLeft': return col > 0 ? this.cursor - 1 : this.cursor;
-      case 'ArrowRight': return col < 2 ? this.cursor + 1 : this.cursor;
-      case 'ArrowUp': return row > 0 ? this.cursor - 3 : this.cursor;
-      case 'ArrowDown': return row < 2 ? this.cursor + 3 : this.cursor;
-      default: return null;
-    }
-  }
 }
-
-export const noughtsCrossesGame: BonusGameDefinition<NoughtsCrosses, TicTacToeBoardConfig> = {
-  id: 'noughts-and-crosses',
-  // Its id when it was the only bonus game: tallies and options carry over.
-  storageId: 'secret',
-  options: TICTACTOE_OPTIONS,
-  create: (settings: Settings, random: Random) => new NoughtsCrosses({
-    playerMark: choiceOf(settings, MARK_OPTION),
-    difficulty: choiceOf(settings, DIFFICULTY_OPTION),
-    aiFirst: choiceOf(settings, FIRST_OPTION) === 'ai',
-    random,
-  }),
-  board: {
-    create: (el, config, onSelect) => new TicTacToeBoardComponent(el, config, onSelect),
-    config: ({ game, cursor, locked }) => ({ board: [...game.board], winLine: game.winLine, cursor, locked }),
-  },
-  // Results are kept per difficulty, tallied as the two sides: me against Evil Me.
-  results: { kind: 'tally', key: (settings) => choiceOf(settings, DIFFICULTY_OPTION), labels: { wins: 'Me', losses: 'Evil Me' } },
-};

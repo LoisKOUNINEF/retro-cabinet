@@ -1,17 +1,9 @@
-import { pick, type GameOption, type Random } from '../../game.js';
-import { DIFFICULTY_OPTION, FIRST_OPTION, MISTAKE_CHANCE, type Difficulty } from '../turns.js';
+import type { Difficulty } from '../../options.js';
+import { pick, type Random } from '../../random.js';
+import { MISTAKE_CHANCE } from '../turns.js';
 import { freeCells, other, resultOf, type Board, type Mark } from './tictactoe.js';
 
-export { DIFFICULTY_OPTION, FIRST_OPTION, MISTAKE_CHANCE, type Difficulty };
-
 const CENTRE = 4;
-
-export const MARK_OPTION: GameOption<Mark> = { key: 'mark', label: 'I play', choices: [{ value: 'X', label: 'X' }, { value: 'O', label: 'O' }] };
-
-// Me against Evil Me (as in Malcolm in the Middle): the player is Me, the AI Evil Me.
-export const EVIL_ME_FIRST_OPTION: GameOption<'you' | 'ai'> = { ...FIRST_OPTION, choices: [{ value: 'you', label: 'Me' }, { value: 'ai', label: 'Evil Me' }] };
-
-export const TICTACTOE_OPTIONS: GameOption[] = [DIFFICULTY_OPTION, MARK_OPTION, EVIL_ME_FIRST_OPTION];
 
 // The AI's move for `ai` on `board` (which must have a free cell).
 export function chooseMove(board: Board, ai: Mark, difficulty: Difficulty, random: Random): number {

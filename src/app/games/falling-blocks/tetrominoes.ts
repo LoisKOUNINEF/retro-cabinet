@@ -1,4 +1,4 @@
-// 1 = filled. Colours live in Sass, keyed by the piece letter (.cell--blocks-I).
+// 1 = filled. Colours live in Sass, keyed by the piece letter (.game-board__cell--blocks-I in falling-blocks.scss).
 export const TETROMINOES = {
   I: [
     [0, 1, 0, 0],

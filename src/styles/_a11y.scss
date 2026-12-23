@@ -1,0 +1,34 @@
+// a11y-elements: its styles, then every variable of its that the app sets, all from the theme
+// (_styles.scss). Loaded together, so these come after the library's own :root defaults.
+@use "pkg:a11y-elements/a11y.css";
+
+:root {
+  // Shared by its components.
+  --a11y-color-surface: var(--surface-elevated);
+  --a11y-color-text-default: var(--text);
+  --a11y-color-text-muted: var(--secondary);
+  // The reward's banner and the Explorer toast.
+  --a11y-color-success: var(--surface-elevated);
+  --a11y-color-text-on-success: var(--text);
+  --a11y-snackbar-container-width: 18rem;
+
+  // The Rules and Controls popovers.
+  --a11y-popover-border-radius: 8px;
+  --a11y-popover-content-padding: 0.75rem 1rem;
+  --a11y-popover-max-width: min(22rem, 90vw);
+  --a11y-popover-shadow-fade: 40%;
+
+  // The HUD drawer (phones). Its close button takes the modal's text colour.
+  --a11y-drawer-color-background: var(--bg-app);
+  --a11y-drawer-color-overlay: var(--overlay);
+  --a11y-drawer-width: min(22rem, 90vw);
+  --a11y-drawer-content-padding: 3rem 1rem 1rem;
+
+  // The header's games menu ("← Games").
+  --a11y-dropdown-min-width: 12rem;
+  --a11y-dropdown-border-radius: 8px;
+  --a11y-dropdown-shadow-fade: 40%;
+  --a11y-dropdown-content-padding: 0.35rem 0;
+  --a11y-menu-item-color-background: var(--bg-app);
+  --a11y-menu-item-padding: 0.55rem 1rem;
+}

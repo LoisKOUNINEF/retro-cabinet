@@ -1,5 +1,6 @@
 import { BonusGameView } from '#root/dist/src/app/views/bonus/bonus-game/bonus-game.view.js';
-import { ROLL_MS, TURN_PAUSE_MS, shutTheBoxGame } from '#root/dist/src/app/games/bonus/shut-the-box/shut-the-box.js';
+import { ROLL_MS, TURN_PAUSE_MS } from '#root/dist/src/app/games/bonus/shut-the-box/shut-the-box.js';
+import { shutTheBoxGame } from '#root/dist/src/app/games/bonus/shut-the-box/shut-the-box.definition.js';
 import { AI_DELAY_MS } from '#root/dist/src/app/games/bonus/turns.js';
 import { PersistenceService } from '#root/dist/src/app/services/persistence/persistence.service.js';
 
@@ -35,7 +36,7 @@ describe('BonusGameView (Shut the Box)', () => {
   it('plays a solo round to its end, tallying the loss and keeping the lowest score', () => {
     // 6+6 shuts 9 and 3, 1+1 shuts 2, then 1+1 again matches nothing left.
     open(6, 6, 1, 1, 1, 1);
-    expect(view.documentTitle()).toBe('Shut the Box');
+    expect($('h1').textContent).toBe('Shut the Box');
     expect(status()).toBe('Roll the dice.');
     expect(labels()).toEqual(['Score', 'Tiles shut', 'Wins', 'Losses', 'Lowest score']);
     expect(stat('best')).toBe('-');

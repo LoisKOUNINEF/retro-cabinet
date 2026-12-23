@@ -1,26 +1,14 @@
-import { AlienSmashBoardComponent, type AlienSmashBoardConfig } from '../../../components/alien-smash-board/alien-smash-board.component.js';
-import type { Stat } from '../../../components/stats/stat/stat.component.js';
-import { ARROW_DIRECTIONS, applyFields, pickFields, choiceOf, levelSpeed, pick, type GameOption, type Random, type Settings, ARROW_CODES, type KeyHint, type Snapshot } from '../../game.js';
+import type { Stat } from '../../results.js';
+import { ARROW_CODES, type KeyHint } from '../../controls.js';
+import { levelSpeed } from '../../levels.js';
+import { pick, type Random } from '../../random.js';
+import { applyFields, pickFields, type Snapshot } from '../../saving.js';
 import type { AlienType } from '../../alien-attack/sprites.js';
-import { clickHint, type BonusGame, type BonusGameDefinition } from '../bonus-game.js';
+import { clickHint, type BonusGame, type DeviceText } from '../bonus-game.js';
+import { arrowTarget } from '../grid.js';
+import { digitFrom } from '../digit-key.js';
 
-export const TIME_OPTION: GameOption<'15' | '30' | '60'> = {
-  key: 'time',
-  label: 'Time',
-  choices: [{ value: '15', label: '15 s' }, { value: '30', label: '30 s' }, { value: '60', label: '60 s' }],
-  defaultValue: '30',
-};
-
-export const SPEED_OPTION: GameOption<'slow' | 'normal' | 'fast'> = {
-  key: 'speed',
-  label: 'Speed',
-  choices: [{ value: 'slow', label: 'Slow' }, { value: 'normal', label: 'Normal' }, { value: 'fast', label: 'Fast' }],
-  defaultValue: 'normal',
-};
-
-export const ALIEN_SMASH_OPTIONS: GameOption[] = [TIME_OPTION, SPEED_OPTION];
-
-export type Speed = typeof SPEED_OPTION.choices[number]['value'];
+export type Speed = 'slow' | 'normal' | 'fast';
 export type Target = AlienType | 'ufo';
 
 // How long an alien stays up at level 1, per speed; each level is shorter (levelSpeed).
@@ -81,14 +69,14 @@ export class AlienSmash implements BonusGame {
   get rules(): string[] {
     return [
       `Goal: smash as many aliens as you can in ${this.options.seconds} seconds.`,
-      'Aliens score 10 to 30, the UFO up to 150.',
-      'Every 10 hits the level rises: aliens hide sooner.',
+      `Aliens score ${POINTS.octopus} to ${POINTS.squid}, the UFO up to ${Math.max(...UFO_POINTS)}.`,
+      `Every ${HITS_PER_LEVEL} hits the level rises: aliens hide sooner.`,
     ];
   }
 
   // The digits follow a numeric keypad: 7 8 9 on the top row.
   readonly keyHints: KeyHint[] = [{ action: 'Aim', codes: ARROW_CODES }, { action: 'Smash', codes: ['Enter'] }, { action: 'Smash a hole', keys: '1 to 9' }];
-  readonly holes: Hole[] = Array.from({ length: HOLES }, emptyHole);
+  holes: Hole[] = Array.from({ length: HOLES }, emptyHole);
   score = 0;
   hits = 0;
   level = 1;
@@ -104,9 +92,9 @@ export class AlienSmash implements BonusGame {
     return this.timeLeft <= 0;
   }
 
-  get status(): string {
+  get status(): string | DeviceText {
     if (this.isOver) return `Time's up! ${this.score} points.`;
-    return 'Smash the aliens! Keys 1 to 9 hit the holes, as on a numpad.';
+    return { mouse: 'Smash the aliens! Keys 1 to 9 hit the holes, as on a numpad.', touch: 'Smash the aliens!' };
   }
 
   // How long an alien stays up at the current level.
@@ -164,20 +152,18 @@ export class AlienSmash implements BonusGame {
 
   // 1–9 smash their hole (numpad layout), arrows aim, Enter smashes the aimed hole.
   handleKey(code: string): boolean {
-    const digit = /^(?:Digit|Numpad)([1-9])$/.exec(code);
+    const digit = digitFrom(code);
     if (digit) {
-      this.select(HOLE_KEYS.indexOf(Number(digit[1])));
+      this.select(HOLE_KEYS.indexOf(digit));
       return true;
     }
     if (code === 'Enter') {
       this.select(this.cursor);
       return true;
     }
-    const direction = ARROW_DIRECTIONS[code];
-    if (!direction) return false;
-    const column = Math.min(Math.max((this.cursor % COLUMNS) + direction.x, 0), COLUMNS - 1);
-    const row = Math.min(Math.max(Math.floor(this.cursor / COLUMNS) + direction.y, 0), HOLES / COLUMNS - 1);
-    this.cursor = row * COLUMNS + column;
+    const target = arrowTarget(code, this.cursor, HOLES, { columns: COLUMNS });
+    if (target === null) return false;
+    this.cursor = target;
     return true;
   }
 
@@ -213,24 +199,3 @@ export class AlienSmash implements BonusGame {
     return 'squid';
   }
 }
-
-export const alienSmashGame: BonusGameDefinition<AlienSmash, AlienSmashBoardConfig> = {
-  id: 'alien-smash',
-  options: ALIEN_SMASH_OPTIONS,
-  create: (settings: Settings, random: Random) => new AlienSmash({
-    seconds: Number(choiceOf(settings, TIME_OPTION)),
-    speed: choiceOf(settings, SPEED_OPTION),
-    random,
-  }),
-  board: {
-    create: (el, config, onSelect) => new AlienSmashBoardComponent(el, config, onSelect),
-    config: (game, active) => ({
-      holes: game.holes.map(({ target, state, points }) => ({ target, state, points })),
-      cursor: game.cursor,
-      active,
-    }),
-  },
-  // A score table per time and speed.
-  results: { kind: 'scores', key: (settings) => `${choiceOf(settings, TIME_OPTION)}-${choiceOf(settings, SPEED_OPTION)}` },
-  realtime: true,
-};

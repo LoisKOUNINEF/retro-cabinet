@@ -1,5 +1,5 @@
 import { BonusGameView } from '#root/dist/src/app/views/bonus/bonus-game/bonus-game.view.js';
-import { dotsAndBoxesGame } from '#root/dist/src/app/games/bonus/dots-and-boxes/dots-and-boxes.js';
+import { dotsAndBoxesGame } from '#root/dist/src/app/games/bonus/dots-and-boxes/dots-and-boxes.definition.js';
 import { AI_DELAY_MS } from '#root/dist/src/app/games/bonus/turns.js';
 import { PersistenceService } from '#root/dist/src/app/services/persistence/persistence.service.js';
 
@@ -31,7 +31,7 @@ describe('BonusGameView (Dots and Boxes)', () => {
 
   it('plays a line, then lets the AI answer after a moment', () => {
     open();
-    expect(view.documentTitle()).toBe('Dots and Boxes');
+    expect($('h1').textContent).toBe('Dots and Boxes');
     expect($$('.dots-boxes__box').length).toBe(25);
     expect(status()).toBe('Your turn.');
     $('.dots-boxes__line[data-index="0"]').click();
@@ -45,7 +45,7 @@ describe('BonusGameView (Dots and Boxes)', () => {
     PersistenceService.getInstance().saveSettings('dots-and-boxes', { size: '3', difficulty: 'easy' });
     open();
     for (let turn = 0; turn < 200 && !status().includes('play again'); turn++) {
-      const free = $('.dots-boxes__line:not(:disabled)');
+      const free = $('.dots-boxes__line[aria-disabled="false"]');
       if (free) free.click();
       else advanceTimersByTime(AI_DELAY_MS);
     }

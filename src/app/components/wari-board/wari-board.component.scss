@@ -15,7 +15,7 @@
   padding: 0.75rem;
   border: 3px solid var(--border);
   border-radius: 14px;
-  background: #000;
+  background: var(--board);
 }
 
 .wari__store--ai {
@@ -92,16 +92,16 @@
 .wari__pit-button {
   cursor: pointer;
 
-  &:disabled {
+  &[aria-disabled="true"] {
     cursor: default;
   }
 
   // The pits that may be sown now.
-  &:not(:disabled) {
+  &:not([aria-disabled="true"]) {
     border-color: var(--text-secondary);
   }
 
-  &:not(:disabled):hover {
+  &:not([aria-disabled="true"]):hover {
     border-color: var(--text);
   }
 

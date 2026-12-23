@@ -1,45 +1,10 @@
-import { MinefieldBoardComponent, type MinefieldBoardConfig, type MinefieldView } from '../../../components/minefield-board/minefield-board.component.js';
-import type { Stat } from '../../../components/stats/stat/stat.component.js';
-import type { TallyResult } from '../../../services/persistence/persistence.service.js';
-import { applyFields, pickFields, ARROW_DIRECTIONS, choiceOf, shuffle, type GameOption, type Random, type Settings, ARROW_CODES, PICK_CODES, type KeyHint, type Snapshot } from '../../game.js';
-import type { BonusGame, BonusGameDefinition, ClickHints } from '../bonus-game.js';
-
-export const SIZE_OPTION: GameOption<'easy' | 'medium' | 'hard'> = {
-  key: 'size',
-  label: 'Size',
-  choices: [
-    { value: 'easy', label: 'Easy: 9x9, 10 Mines' },
-    { value: 'medium', label: 'Medium: 16x16, 40 Mines' },
-    { value: 'hard', label: 'Hard: 30x16, 99 Mines' },
-  ],
-  defaultValue: 'easy',
-};
-
-export const MINEFIELD_OPTIONS: GameOption[] = [SIZE_OPTION];
-
-export type Size = typeof SIZE_OPTION.choices[number]['value'];
-
-export interface Field {
-  rows: number;
-  columns: number;
-  mines: number;
-}
-
-export const SIZES: Record<Size, Field> = {
-  easy: { rows: 9, columns: 9, mines: 10 },
-  medium: { rows: 16, columns: 16, mines: 40 },
-  hard: { rows: 16, columns: 30, mines: 99 },
-};
-
-// hidden → flag → question → hidden, with the flag action; open once dug.
-export type CellState = 'hidden' | 'flag' | 'question' | 'open';
-
-export interface MineCell {
-  mine: boolean;
-  // Mines among its 8 neighbours.
-  count: number;
-  state: CellState;
-}
+import type { Stat, TallyResult } from '../../results.js';
+import { ARROW_CODES, PICK_CODES, type KeyHint } from '../../controls.js';
+import type { Random } from '../../random.js';
+import { applyFields, pickFields, type Snapshot } from '../../saving.js';
+import type { BonusGame, ClickHints } from '../bonus-game.js';
+import { arrowTarget, type GridLayout } from '../grid.js';
+import { hiddenCells, nextMark, cellsAroundNumber, layMines, openCells, isCleared, type Field, type MineCell } from './rules.js';
 
 const SECOND = 1000;
 
@@ -70,7 +35,7 @@ export class Minefield implements BonusGame {
   readonly rows: number;
   readonly columns: number;
   readonly mines: number;
-  readonly cells: MineCell[];
+  cells: MineCell[];
   cursor: number;
   // ms since the first dig, until the round ends.
   elapsed = 0;
@@ -84,7 +49,7 @@ export class Minefield implements BonusGame {
     this.rows = rows;
     this.columns = columns;
     this.mines = mines;
-    this.cells = Array.from({ length: rows * columns }, () => ({ mine: false, count: 0, state: 'hidden' as CellState }));
+    this.cells = hiddenCells(options);
     this.cursor = Math.floor(rows / 2) * columns + Math.floor(columns / 2);
   }
 
@@ -101,19 +66,20 @@ export class Minefield implements BonusGame {
     return this.cells.filter((cell) => cell.state === 'flag').length;
   }
 
+  // Whole seconds passed, and once cleared, the time taken (rounded up).
   get seconds(): number {
     return Math.floor(this.elapsed / SECOND);
   }
 
-  get status(): string {
-    const again = ' Press Enter or New round to play again.';
-    if (this._won) return `Cleared in ${Math.ceil(this.elapsed / SECOND)} s!${again}`;
-    if (this.exploded !== null) return `Boom! You hit a mine.${again}`;
-    return this._laid ? 'Careful…' : 'Dig anywhere: the first cell is always safe.';
+  get timeTaken(): number {
+    return Math.ceil(this.elapsed / SECOND);
   }
 
-  // Nothing but the player's moves: the clock only shows the time.
-  readonly awaitsPlayer = true;
+  get status(): string {
+    if (this._won) return `Cleared in ${this.timeTaken} s!`;
+    if (this.exploded !== null) return 'Boom! You hit a mine.';
+    return this._laid ? 'Careful…' : 'Dig anywhere: the first cell is always safe.';
+  }
 
   snapshot(): Snapshot {
     return pickFields(this, SAVED_FIELDS);
@@ -145,7 +111,7 @@ export class Minefield implements BonusGame {
   }
 
   // Arrows move, Enter or Space digs, F flags.
-  handleKey(code: string): boolean {
+  handleKey(code: string, layout: GridLayout = { columns: this.columns }): boolean {
     if (code === 'Enter' || code === 'Space') {
       this.select(this.cursor, 'dig');
       return true;
@@ -154,11 +120,9 @@ export class Minefield implements BonusGame {
       this.select(this.cursor, 'flag');
       return true;
     }
-    const direction = ARROW_DIRECTIONS[code];
-    if (!direction) return false;
-    const row = Math.min(Math.max(Math.floor(this.cursor / this.columns) + direction.y, 0), this.rows - 1);
-    const column = Math.min(Math.max((this.cursor % this.columns) + direction.x, 0), this.columns - 1);
-    this.cursor = row * this.columns + column;
+    const target = arrowTarget(code, this.cursor, this.cells.length, layout);
+    if (target === null) return false;
+    this.cursor = target;
     return true;
   }
 
@@ -169,103 +133,26 @@ export class Minefield implements BonusGame {
     ];
   }
 
-  neighbours(index: number): number[] {
-    const row = Math.floor(index / this.columns);
-    const column = index % this.columns;
-    const around: number[] = [];
-    for (let dr = -1; dr <= 1; dr++) {
-      for (let dc = -1; dc <= 1; dc++) {
-        const r = row + dr;
-        const c = column + dc;
-        if ((dr || dc) && r >= 0 && r < this.rows && c >= 0 && c < this.columns) around.push(r * this.columns + c);
-      }
-    }
-    return around;
-  }
-
   private flag(index: number): void {
     const cell = this.cells[index]!;
-    const next: Record<CellState, CellState> = { hidden: 'flag', flag: 'question', question: 'hidden', open: 'open' };
-    cell.state = next[cell.state];
+    cell.state = nextMark(cell.state);
   }
 
   private dig(index: number): void {
-    const cell = this.cells[index]!;
-    if (cell.state === 'flag') return;
-    if (cell.state === 'open') return this.chord(index);
-    if (!this._laid) this.lay(index);
+    const { state } = this.cells[index]!;
+    if (state === 'flag') return;
+    if (state === 'open') return this.open(cellsAroundNumber(this.cells, this.options, index));
+    if (!this._laid) {
+      layMines(this.cells, this.options, index, this.options.random);
+      this._laid = true;
+    }
     this.open([index]);
   }
 
-  // A number with as many flags around it as its count: the other cells around are opened.
-  private chord(index: number): void {
-    const cell = this.cells[index]!;
-    const around = this.neighbours(index);
-    if (!cell.count || around.filter((i) => this.cells[i]!.state === 'flag').length !== cell.count) return;
-    this.open(around.filter((i) => this.cells[i]!.state === 'hidden' || this.cells[i]!.state === 'question'));
-  }
-
-  // The mines go anywhere but the first cell dug and its neighbours.
-  private lay(first: number): void {
-    const keepClear = new Set([first, ...this.neighbours(first)]);
-    let free = this.cells.map((_, i) => i).filter((i) => !keepClear.has(i));
-    if (free.length < this.mines) free = this.cells.map((_, i) => i).filter((i) => i !== first);
-    shuffle(free, this.options.random).slice(0, this.mines).forEach((i) => (this.cells[i]!.mine = true));
-    this.cells.forEach((cell, i) => (cell.count = this.neighbours(i).filter((n) => this.cells[n]!.mine).length));
-    this._laid = true;
-  }
-
-  // Opens the cells, and around each 0 the cells next to it, as far as they go.
   private open(start: number[]): void {
-    const stack = [...start];
-    while (stack.length) {
-      const index = stack.pop()!;
-      const cell = this.cells[index]!;
-      if (cell.state === 'open' || cell.state === 'flag') continue;
-      cell.state = 'open';
-      if (cell.mine) {
-        this.exploded ??= index;
-        continue;
-      }
-      if (cell.count === 0) stack.push(...this.neighbours(index));
-    }
-    if (this.exploded === null && this.cells.every((cell) => cell.mine || cell.state === 'open')) {
-      this._won = true;
-      this.cells.forEach((cell) => cell.mine && (cell.state = 'flag'));
-    }
+    this.exploded = openCells(this.cells, this.options, start);
+    if (this.exploded !== null || !isCleared(this.cells)) return;
+    this._won = true;
+    this.cells.forEach((cell) => cell.mine && (cell.state = 'flag'));
   }
 }
-
-// What the board shows of a cell: as played, and once lost, the mines and the wrong flags.
-function viewOf(game: Minefield, cell: MineCell, index: number): MinefieldView {
-  if (index === game.exploded) return 'exploded';
-  if (game.exploded !== null) {
-    if (cell.mine && cell.state !== 'flag') return 'mine';
-    if (!cell.mine && cell.state === 'flag') return 'wrong';
-  }
-  return cell.state;
-}
-
-export const minefieldGame: BonusGameDefinition<Minefield, MinefieldBoardConfig> = {
-  id: 'minefield',
-  options: MINEFIELD_OPTIONS,
-  create: (settings: Settings, random: Random) => new Minefield({ ...SIZES[choiceOf(settings, SIZE_OPTION)], random }),
-  board: {
-    create: (el, config, onSelect) => new MinefieldBoardComponent(el, config, onSelect),
-    config: (game) => ({
-      rows: game.rows,
-      columns: game.columns,
-      // Counts only once dug: a hidden cell gives nothing away, and stays equal when the mines are laid.
-      cells: game.cells.map((cell, i) => ({ view: viewOf(game, cell, i), count: cell.state === 'open' ? cell.count : 0 })),
-      cursor: game.cursor,
-      locked: game.isOver,
-    }),
-  },
-  // A tally (and the best time) per size.
-  results: {
-    kind: 'tally',
-    key: (settings) => choiceOf(settings, SIZE_OPTION),
-    draws: false,
-    best: { label: 'Best time (s)', score: (game) => Math.ceil(game.elapsed / SECOND) },
-  },
-};

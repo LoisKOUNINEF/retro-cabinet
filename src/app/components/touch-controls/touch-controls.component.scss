@@ -3,16 +3,10 @@
 // Shown only on touch devices: a finger as main pointer, or a touch seen during the visit.
 .touch-controls {
   display: none;
-}
 
-@media (pointer: coarse) {
-  .touch-controls {
+  @include mixins.on-touch {
     display: block;
   }
-}
-
-.touch .touch-controls {
-  display: block;
 }
 
 .touch-controls__stick,
@@ -25,13 +19,12 @@
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
-  border: 2px solid #fff;
-  background: rgba(40, 40, 40, 0.9);
-  color: #fff;
+  border: 2px solid var(--text);
+  background: var(--surface-elevated);
+  color: var(--text);
   font: bold 1rem monospace;
 }
 
-// 112px wide: STICK_RADIUS (56) in stick.ts.
 .touch-controls__stick {
   left: calc(1.5rem + env(safe-area-inset-left));
   bottom: calc(1.5rem + env(safe-area-inset-bottom));
@@ -85,7 +78,7 @@
   height: 48px;
   margin: -24px 0 0 -24px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--text);
   pointer-events: none;
 }
 

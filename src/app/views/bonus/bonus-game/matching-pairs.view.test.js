@@ -1,5 +1,6 @@
 import { BonusGameView } from '#root/dist/src/app/views/bonus/bonus-game/bonus-game.view.js';
-import { MatchingPairs, matchingPairsGame } from '#root/dist/src/app/games/bonus/matching-pairs/matching-pairs.js';
+import { MatchingPairs } from '#root/dist/src/app/games/bonus/matching-pairs/matching-pairs.js';
+import { matchingPairsGame } from '#root/dist/src/app/games/bonus/matching-pairs/matching-pairs.definition.js';
 import { PersistenceService } from '#root/dist/src/app/services/persistence/persistence.service.js';
 
 const random = () => 0.3;
@@ -41,7 +42,7 @@ describe('BonusGameView (Matching Pairs)', () => {
 
   it('deals 16 cards, with the Stats section and a tally without draws', () => {
     open();
-    expect(view.documentTitle()).toBe('Matching Pairs');
+    expect($('h1').textContent).toBe('Matching Pairs');
     expect($$('.matching-pairs-board__card').length).toBe(16);
     expect(status()).toBe('Find the pairs.');
     expect(stat('pairs')).toBe('0/8');
@@ -72,7 +73,7 @@ describe('BonusGameView (Matching Pairs)', () => {
     const [a, b, c] = [groups[0][0], groups[1][0], groups[2][0]];
     card(a).click();
     card(b).click();
-    expect(card(a).disabled).toBe(false);
+    expect(card(a).getAttribute('aria-disabled')).toBe('false');
     card(a).click();
     expect(card(a).classList.contains('matching-pairs-board__card--hidden')).toBeTruthy();
     expect(card(b).classList.contains('matching-pairs-board__card--hidden')).toBeTruthy();
@@ -126,7 +127,7 @@ describe('BonusGameView (Matching Pairs)', () => {
     expect(status()).toContain('Out of tries.');
     expect(stat('losses')).toBe('1');
     expect(stat('best')).toBe('-');
-    expect($$('.matching-pairs-board__card').every((button) => button.disabled)).toBeTruthy();
+    expect($$('.matching-pairs-board__card').every((button) => button.getAttribute('aria-disabled') === 'true')).toBeTruthy();
   });
 
   it('turns cards with the keyboard', () => {

@@ -59,6 +59,7 @@ describe('TouchControlsComponent', () => {
   it('moves the knob with the finger, inside the base', () => {
     mount({ pad: 'stick', directions: ALL });
     const stick = $('.touch-controls__stick');
+    stick.getBoundingClientRect = () => ({ left: -56, top: -56, width: 112, height: 112 });
 
     pointer(stick, 'pointerdown', { x: 100 });
     expect($('.touch-controls__knob').style.transform).toBe('translate(56px)');

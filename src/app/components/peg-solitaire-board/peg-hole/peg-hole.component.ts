@@ -1,4 +1,5 @@
 import { Component, html, nutinIf } from '../../../../core/index.js';
+import { cellNameAt } from '../../../games/bonus/grid.js';
 import { SIZE } from '../../../games/bonus/peg-solitaire/boards.js';
 
 export type HoleState = 'off' | 'peg' | 'empty';
@@ -22,9 +23,8 @@ type IndexedHole = PegHole & { index: number };
 
 // "D4: peg, picked": rows A to G from the top, columns from 1.
 function holeLabel({ index, state, selected, target, centre }: IndexedHole): string {
-  const name = `${String.fromCharCode(65 + Math.floor(index / SIZE))}${(index % SIZE) + 1}`;
   const details = [state === 'peg' ? 'peg' : 'empty', selected && 'picked', target && 'jump here', centre && 'centre'];
-  return `${name}: ${details.filter(Boolean).join(', ')}`;
+  return `${cellNameAt(index, SIZE)}: ${details.filter(Boolean).join(', ')}`;
 }
 
 const modifiers = ({ state, selected, target, centre, cursor }: IndexedHole) => [

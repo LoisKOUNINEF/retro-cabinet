@@ -1,5 +1,5 @@
 import { BonusGameView } from '#root/dist/src/app/views/bonus/bonus-game/bonus-game.view.js';
-import { pegSolitaireGame } from '#root/dist/src/app/games/bonus/peg-solitaire/peg-solitaire.js';
+import { pegSolitaireGame } from '#root/dist/src/app/games/bonus/peg-solitaire/peg-solitaire.definition.js';
 import { PersistenceService } from '#root/dist/src/app/services/persistence/persistence.service.js';
 
 const hole = (index) => $(`.peg-solitaire__hole[data-index="${index}"]`);
@@ -28,7 +28,7 @@ describe('BonusGameView (Peg Solitaire)', () => {
 
   it('plays a jump with two clicks', () => {
     open();
-    expect(view.documentTitle()).toBe('Peg Solitaire');
+    expect($('h1').textContent).toBe('Peg Solitaire');
     expect($$('.peg-solitaire__hole').length).toBe(33);
     expect(status()).toBe('Pick a peg to jump.');
     hole(10).click();

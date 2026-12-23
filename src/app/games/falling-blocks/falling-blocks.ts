@@ -1,7 +1,11 @@
-import {
-  applyFields, cryptoRandom, cellAt, emptyGrid, levelFrom, levelOption, pick, pickFields, setCell,
-  type GridGame, type GameDefinition, type Grid, type MouseButton, type MouseWheel, type Random, type Snapshot, type TouchLayout, type KeyHint,
-} from '../game.js';
+import type { GridGame, GameDefinition } from '../game.js';
+import { cellAt, emptyGrid, setCell, type Grid } from '../cells.js';
+import type { MouseButton, MouseWheel, KeyHint } from '../controls.js';
+import { clamp } from '../geometry.js';
+import { levelFrom, levelOption } from '../levels.js';
+import { cryptoRandom, pick, type Random } from '../random.js';
+import { applyFields, pickFields, type Snapshot } from '../saving.js';
+import { DROP_REPEAT, fallingTouch, keyOfButton, keyOfWheel } from '../falling-controls.js';
 import { KINDS, TETROMINOES, type Shape, type TetrominoKind } from './tetrominoes.js';
 
 // Game Boy values: its well, gravity and scoring.
@@ -10,7 +14,9 @@ const HEIGHT = 18;
 const FRAME_MS = 1000 / 59.73;
 // Frames per row, from the Game Boy's level 0 (our level 1) up to its level 20.
 const GRAVITY_FRAMES = [53, 49, 45, 41, 37, 33, 28, 22, 17, 11, 10, 9, 8, 7, 6, 6, 5, 5, 4, 4, 3];
+// For 1, 2, 3 and 4 rows at once.
 const LINE_POINTS = [40, 100, 300, 1200];
+const LINES_PER_LEVEL = 10;
 const PREVIEW_SIZE = 4;
 // How long completed lines flash before they vanish: the Game Boy's 93-frame pause.
 export const FLASH_MS = Math.round(93 * FRAME_MS);
@@ -31,7 +37,7 @@ export function rotate(shape: Shape, clockwise: boolean): Shape {
   return clockwise ? transposed.map(row => row.reverse()) : transposed.reverse();
 }
 
-// What a save keeps (held keys and the random source never are).
+// What a save keeps (the random source never is).
 const SAVED_FIELDS = ['board', 'piece', 'next', 'score', 'level', 'lines', 'isOver', 'phase', 'clearingRows', 'curtainRows'];
 
 export interface FallingBlocksOptions {
@@ -39,34 +45,25 @@ export interface FallingBlocksOptions {
   random?: Random;
 }
 
-// A held move or drop repeats this often: the D-pad's, and the mouse's right button.
-const REPEAT_MS = 120;
-
 export class FallingBlocks implements GridGame {
   readonly rules = [
     'Goal: complete rows to clear them, before the pile reaches the top.',
-    '1 to 4 rows at once score 40, 100, 300 or 1200, times the level.',
-    'Every 10 rows raise the level: blocks fall faster.',
+    `1 to 4 rows at once score ${LINE_POINTS.slice(0, -1).join(', ')} or ${LINE_POINTS.at(-1)}, times the level.`,
+    `Every ${LINES_PER_LEVEL} rows raise the level: blocks fall faster.`,
   ];
   readonly kind = 'grid';
   readonly id = 'falling-blocks';
   readonly title = 'Falling Blocks';
   readonly width = WIDTH;
   readonly height = HEIGHT;
-  // On touch, the button rotates: the D-pad has no 'up', so a piece never turns by accident.
-  readonly touch: TouchLayout = {
-    directions: ['left', 'right', 'down'],
-    repeatMs: REPEAT_MS,
-    action: { label: 'Rotate', code: 'ArrowUp', onPad: true },
-  };
+  readonly touch = fallingTouch('Rotate');
   readonly keyHints: KeyHint[] = [
     { action: 'Move', codes: ['ArrowLeft', 'ArrowRight', 'ArrowDown'] },
     { action: 'Rotate', codes: ['ArrowUp', 'KeyE'] },
     { action: 'Rotate back', codes: ['KeyQ'] },
   ];
   readonly mouseHint = 'Mouse: move, left click or wheel up to rotate, right click or wheel down to drop';
-  // Held, the right button keeps dropping, as ↓ does.
-  readonly mouseRepeat = { button: 'right' as const, ms: REPEAT_MS };
+  readonly mouseRepeat = DROP_REPEAT;
 
   score = 0;
   level = 1;
@@ -146,7 +143,7 @@ export class FallingBlocks implements GridGame {
   // one step at a time, so it stops at a wall or a block rather than jumping across.
   handleMouseMove(x: number): void {
     if (this.isOver || this.phase !== 'falling') return;
-    const target = Math.min(Math.max(Math.floor(x), 0), WIDTH - 1);
+    const target = clamp(Math.floor(x), 0, WIDTH - 1);
     const columns: number[] = [];
     this.eachBlock(this.piece.shape, 0, 0, (bx) => columns.push(bx));
     const middle = Math.floor((Math.min(...columns) + Math.max(...columns)) / 2);
@@ -158,15 +155,13 @@ export class FallingBlocks implements GridGame {
     }
   }
 
-  // Left click rotates clockwise, as ↑ does; right click drops a row, as ↓ does.
   handleMouseDown(button: MouseButton): void {
-    if (button === 'middle') return;
-    this.handleKey(button === 'left' ? 'ArrowUp' : 'ArrowDown');
+    const key = keyOfButton(button);
+    if (key) this.handleKey(key);
   }
 
-  // Wheel up rotates, as a left click does; wheel down drops a row, as a right click does.
   handleMouseWheel(direction: MouseWheel): void {
-    this.handleKey(direction === 'up' ? 'ArrowUp' : 'ArrowDown');
+    this.handleKey(keyOfWheel(direction));
   }
 
   cells(): Grid {
@@ -233,7 +228,7 @@ export class FallingBlocks implements GridGame {
     const cleared = this.clearingRows.length;
     this.score += (LINE_POINTS[cleared - 1] ?? 0) * this.level;
     this.lines += cleared;
-    if (this.lines >= this.level * 10) this.level += 1;
+    if (this.lines >= this.level * LINES_PER_LEVEL) this.level += 1;
     this.phase = 'clearing';
   }
 
@@ -254,6 +249,8 @@ export class FallingBlocks implements GridGame {
   private spawn(): void {
     this.piece = { kind: this.next, shape: TETROMINOES[this.next], x: WIDTH / 2 - 2, y: 0 };
     this.next = this.randomKind();
+    // No room for it: topped out, as when a piece locks at the top.
+    if (!this.fits(this.piece.shape, this.piece.x, this.piece.y)) this.phase = 'curtain';
   }
 
   private randomKind(): TetrominoKind {

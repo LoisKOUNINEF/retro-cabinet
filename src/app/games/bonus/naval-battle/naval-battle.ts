@@ -1,25 +1,13 @@
-import { NavalBattleBoardComponent, type NavalBattleBoardConfig } from '../../../components/naval-battle-board/naval-battle-board.component.js';
-import type { Stat } from '../../../components/stats/stat/stat.component.js';
-import type { TallyResult } from '../../../services/persistence/persistence.service.js';
-import { ARROW_DIRECTIONS, applyFields, choiceOf, pickFields, type GameOption, type Random, type Settings, type Snapshot, ARROW_CODES, PICK_CODES, type KeyHint } from '../../game.js';
-import type { BonusGame, BonusGameDefinition, ClickHints } from '../bonus-game.js';
-import { AI_DELAY_MS, DIFFICULTY_OPTION, FIRST_OPTION, type Difficulty } from '../turns.js';
+import type { Stat, TallyResult } from '../../results.js';
+import { ARROW_CODES, PICK_CODES, type KeyHint } from '../../controls.js';
+import type { Difficulty } from '../../options.js';
+import type { Random } from '../../random.js';
+import { applyFields, pickFields, type Snapshot } from '../../saving.js';
+import type { BonusGame, ClickHints, DeviceText } from '../bonus-game.js';
+import { arrowTarget } from '../grid.js';
+import { OpponentTurn } from '../opponent-turn.js';
 import { chooseShot } from './ai.js';
 import { FLEET, GRID, Waters, fit, randomFleet, shipCells, shipType, type Ship, type ShipType, type ShotResult } from './fleet.js';
-
-export const TURNS_OPTION: GameOption<'one' | 'again'> = {
-  key: 'turns',
-  label: 'Turns',
-  choices: [{ value: 'one', label: 'One shot each' }, { value: 'again', label: 'Hit = shoot again' }],
-};
-
-export const SHIPS_OPTION: GameOption<'touch' | 'apart'> = {
-  key: 'ships',
-  label: 'Ships',
-  choices: [{ value: 'touch', label: 'May touch' }, { value: 'apart', label: "Can't touch" }],
-};
-
-export const NAVAL_BATTLE_OPTIONS: GameOption[] = [DIFFICULTY_OPTION, { ...FIRST_OPTION, label: 'First shot', choices: [{ value: 'you', label: 'You' }, { value: 'ai', label: 'Enemy' }] }, TURNS_OPTION, SHIPS_OPTION];
 
 // Between the AI's shots when a hit lets it shoot again.
 export const CHAIN_DELAY_MS = 300;
@@ -85,7 +73,9 @@ export class NavalBattle implements BonusGame {
   player: Waters | null = null;
   // The last shot of each side, for the board and the status line.
   lastShot: { side: Side; cell: number; result: ShotResult } | null = null;
-  private _aiWait: number | null = null;
+  private readonly _opponent = new OpponentTurn(() => this.aiShoots());
+  // The last ship picked up while placing. Not saved: only the order of placing hangs on it.
+  private _pickedUp: string | null = null;
 
   constructor(private readonly options: NavalBattleOptions) {
     this.enemy = new Waters(randomFleet(options.random, options.touching));
@@ -95,9 +85,10 @@ export class NavalBattle implements BonusGame {
     return this.options.touching;
   }
 
-  // The next ship to place, if any.
+  // The next ship to place, if any: the last one picked up first.
   get nextShip(): ShipType | null {
-    return FLEET.find(({ id }) => !this.placed.some((ship) => ship.id === id)) ?? null;
+    const missing = FLEET.filter(({ id }) => !this.placed.some((ship) => ship.id === id));
+    return missing.find(({ id }) => id === this._pickedUp) ?? missing[0] ?? null;
   }
 
   // The next ship's cells under the cursor while placing (cut short at the grid's edge), and whether it fits.
@@ -127,23 +118,18 @@ export class NavalBattle implements BonusGame {
     return this.enemy.shotCount;
   }
 
-  get status(): string {
-    const again = ' Press Enter or New round to play again.';
-    if (this.outcome === 'wins') return `You sank their fleet in ${this.playerShots} shots!${again}`;
-    if (this.outcome === 'losses') return `The enemy sank your fleet.${again}`;
+  get status(): string | DeviceText {
+    if (this.outcome === 'wins') return `You sank their fleet in ${this.playerShots} shots!`;
+    if (this.outcome === 'losses') return 'The enemy sank your fleet.';
     if (this.phase === 'placing') {
       const next = this.nextShip;
-      if (!next) return 'Fleet ready: press Start (or Enter).';
-      return `Place your ${next.name} (${next.size}): click a cell, R or the mouse wheel to rotate.`;
+      if (!next) return { mouse: 'Fleet ready: press Start (or Enter).', touch: 'Fleet ready: tap Start.' };
+      const task = `Place your ${next.name} (${next.size})`;
+      return { mouse: `${task}: click a cell, R or the mouse wheel to rotate.`, touch: `${task}: tap a cell, Rotate turns it.` };
     }
     const last = this.lastShot;
     const told = last ? `${this.describe(last.side, last.result)} ` : '';
     return `${told}${this.turn === 'player' ? 'Your shot.' : 'Thinking…'}`;
-  }
-
-  // Placing the fleet, or the player's shot with the AI's done.
-  get awaitsPlayer(): boolean {
-    return !this.locked && this._aiWait === null;
   }
 
   snapshot(): Snapshot {
@@ -155,20 +141,15 @@ export class NavalBattle implements BonusGame {
     this.enemy = Waters.fromSnapshot(snapshot['enemy']);
     this.player = snapshot['player'] === null ? null : Waters.fromSnapshot(snapshot['player']);
     if (this.phase === 'battle' && !this.player) throw new Error('Saved battle has no player fleet.');
-    // Saved on the player's turn; should it be the AI's, it shoots again.
-    this._aiWait = this.locked && !this.isOver ? AI_DELAY_MS : null;
+    this._opponent.resume(this.locked && !this.isOver);
   }
 
   nextTickIn(): number | null {
-    return this._aiWait;
+    return this._opponent.wait;
   }
 
   tick(dt: number): void {
-    if (this._aiWait === null) return;
-    this._aiWait -= dt;
-    if (this._aiWait > 0) return;
-    this._aiWait = null;
-    this.aiShoots();
+    this._opponent.tick(dt);
   }
 
   // place: lay the next ship there, or pick up the ship there; aim: move the cursor;
@@ -181,7 +162,7 @@ export class NavalBattle implements BonusGame {
         case 'aim': return void (this.cursor = index);
         case 'rotate': return void (this.horizontal = !this.horizontal);
         case 'random': return this.randomize();
-        case 'clear': return void (this.placed = []);
+        case 'clear': return this.clear();
         case 'start': return this.start();
         default: return;
       }
@@ -202,11 +183,9 @@ export class NavalBattle implements BonusGame {
       this.horizontal = !this.horizontal;
       return true;
     }
-    const direction = ARROW_DIRECTIONS[code];
-    if (!direction) return false;
-    const row = Math.min(Math.max(Math.floor(this.cursor / GRID) + direction.y, 0), GRID - 1);
-    const column = Math.min(Math.max((this.cursor % GRID) + direction.x, 0), GRID - 1);
-    this.cursor = row * GRID + column;
+    const target = arrowTarget(code, this.cursor, GRID * GRID, { columns: GRID });
+    if (target === null) return false;
+    this.cursor = target;
     return true;
   }
 
@@ -239,6 +218,7 @@ export class NavalBattle implements BonusGame {
     if (taken) {
       // Picked up: it's the next one to place, the way it lay.
       this.placed = this.placed.filter((ship) => ship !== taken);
+      this._pickedUp = taken.id;
       this.horizontal = taken.cells.length < 2 || taken.cells[1]! - taken.cells[0]! === 1;
       return;
     }
@@ -246,6 +226,11 @@ export class NavalBattle implements BonusGame {
     if (!next) return;
     const cells = fit(this.placed, next.size, { start: index, horizontal: this.horizontal }, this.touching);
     if (cells) this.placed = [...this.placed, { id: next.id, cells }];
+  }
+
+  private clear(): void {
+    this.placed = [];
+    this._pickedUp = null;
   }
 
   // Lays the ships left at random; with the fleet already complete, a whole new layout.
@@ -261,7 +246,7 @@ export class NavalBattle implements BonusGame {
     this.cursor = MIDDLE;
     if (this.options.aiFirst) {
       this.turn = 'ai';
-      this._aiWait = AI_DELAY_MS;
+      this._opponent.start();
     }
   }
 
@@ -273,7 +258,7 @@ export class NavalBattle implements BonusGame {
     this.lastShot = { side: 'player', cell: index, result };
     if (this.isOver || (this.options.hitAgain && result.result !== 'miss')) return;
     this.turn = 'ai';
-    this._aiWait = AI_DELAY_MS;
+    this._opponent.start();
   }
 
   private aiShoots(): void {
@@ -289,44 +274,9 @@ export class NavalBattle implements BonusGame {
     this.lastShot = { side: 'ai', cell, result };
     if (this.isOver) return;
     if (this.options.hitAgain && result.result !== 'miss') {
-      this._aiWait = CHAIN_DELAY_MS;
+      this._opponent.start(CHAIN_DELAY_MS);
       return;
     }
     this.turn = 'player';
   }
 }
-
-export const navalBattleGame: BonusGameDefinition<NavalBattle, NavalBattleBoardConfig> = {
-  id: 'naval-battle',
-  options: NAVAL_BATTLE_OPTIONS,
-  create: (settings: Settings, random: Random) => new NavalBattle({
-    difficulty: choiceOf(settings, DIFFICULTY_OPTION),
-    aiFirst: choiceOf(settings, FIRST_OPTION) === 'ai',
-    hitAgain: choiceOf(settings, TURNS_OPTION) === 'again',
-    touching: choiceOf(settings, SHIPS_OPTION) === 'touch',
-    random,
-  }),
-  board: {
-    create: (el, config, onSelect) => new NavalBattleBoardComponent(el, config, onSelect),
-    config: (game) => ({
-      phase: game.phase,
-      ownShips: game.player?.ships ?? game.placed,
-      // Copies: the board compares them with the last ones shown.
-      ownShots: [...(game.player?.shots ?? [])],
-      // The AI's ships the player may see: sunk ones, and all of them once the round is lost.
-      enemyShips: game.outcome === 'losses' ? game.enemy.ships : game.enemy.sunk,
-      enemyShots: [...game.enemy.shots],
-      preview: game.preview,
-      lastShot: game.lastShot ? { side: game.lastShot.side, cell: game.lastShot.cell } : null,
-      cursor: game.cursor,
-      locked: game.locked,
-    }),
-  },
-  // A tally (and the fewest shots) per difficulty and turn rule.
-  results: {
-    kind: 'tally',
-    key: (settings) => `${choiceOf(settings, DIFFICULTY_OPTION)}-${choiceOf(settings, TURNS_OPTION)}`,
-    draws: false,
-    best: { label: 'Fewest shots', score: (game) => game.playerShots },
-  },
-};

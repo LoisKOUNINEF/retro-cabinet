@@ -1,5 +1,5 @@
 import { BonusGameView } from '#root/dist/src/app/views/bonus/bonus-game/bonus-game.view.js';
-import { codeBreakerGame } from '#root/dist/src/app/games/bonus/code-breaker/code-breaker.js';
+import { codeBreakerGame } from '#root/dist/src/app/games/bonus/code-breaker/code-breaker.definition.js';
 import { PersistenceService } from '#root/dist/src/app/services/persistence/persistence.service.js';
 
 const colour = (index) => $$('.code-breaker__button--colour')[index];
@@ -30,7 +30,7 @@ describe('BonusGameView (Code Breaker)', () => {
 
   it('cracks the code with the mouse, tallying the win and the fewest guesses', () => {
     open();
-    expect(view.documentTitle()).toBe('Code Breaker');
+    expect($('h1').textContent).toBe('Code Breaker');
     expect(status()).toBe('Guess 1 of 10: colours may repeat.');
 
     [1, 1, 1, 1].forEach((i) => colour(i).click());

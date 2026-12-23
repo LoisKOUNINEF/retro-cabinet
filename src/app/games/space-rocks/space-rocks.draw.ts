@@ -1,5 +1,5 @@
 import type { SpaceRocks } from './space-rocks.js';
-import { BULLET_RADIUS, HEIGHT, ROCKS, SAUCERS, SHIP_RADIUS, WIDTH, type Rock, type Saucer, type Ship } from './field.js';
+import { BULLET_RADIUS, HEIGHT, ROCKS, SAUCERS, SHIP_RADIUS, WIDTH, type Mover, type Rock, type Saucer, type Ship } from './field.js';
 
 const LINE = '#ffffff';
 // Invulnerable ships blink: visible half of every 200 ms.
@@ -25,6 +25,18 @@ export function drawSpaceRocks(ctx: CanvasRenderingContext2D, game: SpaceRocks):
   if (!game.isOver && !blinkedOut) drawShip(ctx, game.ship, game.thrusting);
 }
 
+// A coordinate and, for a thing reaching over an edge, the one that shows the rest of it on the other side.
+function acrossEdges(value: number, reach: number, size: number): number[] {
+  if (value < reach) return [value, value + size];
+  if (value > size - reach) return [value, value - size];
+  return [value];
+}
+
+// Draws a thing everywhere it shows on the wrapping field, as collisions reach across the edges too.
+function drawWrapped({ x, y }: Mover, reach: number, draw: (x: number, y: number) => void): void {
+  acrossEdges(x, reach, WIDTH).forEach((wx) => acrossEdges(y, reach, HEIGHT).forEach((wy) => draw(wx, wy)));
+}
+
 // Points of a shape given around (0, 0), turned by `angle` and moved to (x, y).
 function outline(ctx: CanvasRenderingContext2D, points: [number, number][], x: number, y: number, angle = 0): void {
   const cos = Math.cos(angle);
@@ -42,11 +54,12 @@ function outline(ctx: CanvasRenderingContext2D, points: [number, number][], x: n
 
 function drawShip(ctx: CanvasRenderingContext2D, ship: Ship, thrusting: boolean): void {
   const r = SHIP_RADIUS;
-  outline(ctx, [[0, -r * 1.4], [r, r], [0, r * 0.5], [-r, r]], ship.x, ship.y, ship.angle);
   // The flame flickers: drawn on every other 50 ms.
-  if (thrusting && Math.floor(Date.now() / 50) % 2 === 0) {
-    outline(ctx, [[-r * 0.5, r * 0.75], [0, r * 1.8], [r * 0.5, r * 0.75]], ship.x, ship.y, ship.angle);
-  }
+  const flame = thrusting && Math.floor(Date.now() / 50) % 2 === 0;
+  drawWrapped(ship, r * (flame ? 1.8 : 1.4), (x, y) => {
+    outline(ctx, [[0, -r * 1.4], [r, r], [0, r * 0.5], [-r, r]], x, y, ship.angle);
+    if (flame) outline(ctx, [[-r * 0.5, r * 0.75], [0, r * 1.8], [r * 0.5, r * 0.75]], x, y, ship.angle);
+  });
 }
 
 function drawRock(ctx: CanvasRenderingContext2D, rock: Rock): void {
@@ -54,12 +67,14 @@ function drawRock(ctx: CanvasRenderingContext2D, rock: Rock): void {
   const step = (Math.PI * 2) / rock.shape.length;
   const points = rock.shape.map((factor, i): [number, number] =>
     [Math.sin(i * step) * radius * factor, -Math.cos(i * step) * radius * factor]);
-  outline(ctx, points, rock.x, rock.y);
+  drawWrapped(rock, radius * Math.max(...rock.shape), (x, y) => outline(ctx, points, x, y));
 }
 
-// The classic saucer: a lens with a dome on top.
+// The classic saucer: a lens with a dome on top. It crosses once, so it only wraps at the top and bottom.
 function drawSaucer(ctx: CanvasRenderingContext2D, saucer: Saucer): void {
   const r = saucer.small ? SAUCERS.small.radius : SAUCERS.large.radius;
-  outline(ctx, [[-r, 0], [-r * 0.5, -r * 0.4], [r * 0.5, -r * 0.4], [r, 0], [r * 0.5, r * 0.4], [-r * 0.5, r * 0.4]], saucer.x, saucer.y);
-  outline(ctx, [[-r * 0.3, -r * 0.4], [-r * 0.2, -r * 0.8], [r * 0.2, -r * 0.8], [r * 0.3, -r * 0.4]], saucer.x, saucer.y);
+  acrossEdges(saucer.y, r * 0.8, HEIGHT).forEach((y) => {
+    outline(ctx, [[-r, 0], [-r * 0.5, -r * 0.4], [r * 0.5, -r * 0.4], [r, 0], [r * 0.5, r * 0.4], [-r * 0.5, r * 0.4]], saucer.x, y);
+    outline(ctx, [[-r * 0.3, -r * 0.4], [-r * 0.2, -r * 0.8], [r * 0.2, -r * 0.8], [r * 0.3, -r * 0.4]], saucer.x, y);
+  });
 }

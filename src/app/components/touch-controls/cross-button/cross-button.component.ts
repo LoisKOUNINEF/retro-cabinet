@@ -1,6 +1,6 @@
 import { Component, html } from '../../../../core/index.js';
-import type { StickDirection } from '../../../games/game.js';
-import { capture, listenPointer } from '../stick.js';
+import type { StickDirection } from '../../../games/controls.js';
+import { capture, listenPointer } from '../../pointer.js';
 
 // A direction's arrow, or the game's action in an empty slot (Falling Blocks' Rotate in the up one).
 export interface CrossButton {

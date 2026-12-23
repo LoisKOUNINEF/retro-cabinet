@@ -1,5 +1,5 @@
 import { BonusGameView } from '#root/dist/src/app/views/bonus/bonus-game/bonus-game.view.js';
-import { navalBattleGame } from '#root/dist/src/app/games/bonus/naval-battle/naval-battle.js';
+import { navalBattleGame } from '#root/dist/src/app/games/bonus/naval-battle/naval-battle.definition.js';
 import { AI_DELAY_MS } from '#root/dist/src/app/games/bonus/turns.js';
 import { PersistenceService } from '#root/dist/src/app/services/persistence/persistence.service.js';
 
@@ -31,7 +31,7 @@ describe('BonusGameView (Naval Battle)', () => {
 
   it('lays a random fleet, starts, and lets the AI answer a shot', () => {
     open();
-    expect(view.documentTitle()).toBe('Naval Battle');
+    expect($('h1').textContent).toBe('Naval Battle');
     action('random').click();
     expect(status()).toBe('Fleet ready: press Start (or Enter).');
     action('start').click();
@@ -62,5 +62,25 @@ describe('BonusGameView (Naval Battle)', () => {
     expect(status()).toContain('You sank their fleet in 17 shots!');
     expect(PersistenceService.getInstance().tally('naval-battle', 'medium-again')).toEqual({ wins: 1, draws: 0, losses: 0 });
     expect(PersistenceService.getInstance().best('naval-battle', 'medium-again')).toBe(17);
+  });
+
+  it('highlights the ship the message asks for, with several picked up', () => {
+    open();
+    action('random').click();
+    const { placed } = view._game;
+    const pickUp = (id) => $$('.naval__sea--own .naval__cell')[placed.find((ship) => ship.id === id).cells[0]].click();
+    pickUp('carrier');
+    pickUp('submarine');
+    expect(status()).toContain('Place your Submarine');
+    expect($('.naval__ship--next').textContent).toContain('Submarine');
+    expect($$('.naval__ship--waiting').length).toBe(1);
+  });
+
+  it('says how to place a ship on a touch screen', () => {
+    document.documentElement.classList.add('touch');
+    open();
+    $('[data-action="clear"]').click();
+    expect(status()).toBe('Place your Carrier (5): tap a cell, Rotate turns it.');
+    document.documentElement.classList.remove('touch');
   });
 });

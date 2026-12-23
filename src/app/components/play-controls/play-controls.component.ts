@@ -1,7 +1,7 @@
 import { html, nutinIf } from '../../../core/index.js';
-import type { KeyHint } from '../../games/game.js';
+import type { KeyHint } from '../../games/controls.js';
 import { describeKeys } from '../key-labels.js';
-import { isTouchDevice } from '../touch-controls/stick.js';
+import { isTouchDevice } from '../touch-device.js';
 import { UpdatableComponent } from '../updatable-component.js';
 import { ListPopover } from '../list-popover/list-popover.js';
 
@@ -47,8 +47,8 @@ let popoverCount = 0;
 const infoButton = (popover: ListPopover): InfoButton => ({ shown: popover.lines.length > 0, id: popover.id, open: popover.open });
 
 // The play/pause and New game buttons, the Rules and Controls buttons and the status.
-// The game ticks many times a second: re-rendering only on change keeps the buttons
-// under the pointer, as WebKit drops a click whose pressed node is gone.
+// A new state patches them in place: a replaced status may not be announced, and a click on a
+// button replaced between press and release is lost.
 export class PlayControlsComponent extends UpdatableComponent<PlayState> {
   // In <body>, as every overlay: removed in onBeforeDestroy.
   private readonly _rules: ListPopover;
@@ -87,13 +87,21 @@ export class PlayControlsComponent extends UpdatableComponent<PlayState> {
     this._controls.remove();
   }
 
-  private button(selector: string): HTMLElement | null {
-    return this.element.querySelector<HTMLElement>(selector);
+  protected override applyConfig(): void {
+    const { label, status, over, canStartOver, running } = this.config;
+    this.patchText('.game__toggle', label);
+    this.patchText('.game__status', status);
+    this.element.querySelector('.game__status')?.classList.toggle('game__status--over', over);
+    const newGame = this.element.querySelector<HTMLButtonElement>('.game__new');
+    if (!newGame) return;
+    // New game is going away: back to the main button, before the focus is lost.
+    if (document.activeElement === newGame && (!canStartOver || running)) this.button('.game__toggle')?.focus();
+    newGame.hidden = !canStartOver;
+    newGame.disabled = running;
   }
 
-  // New game just went away: back to the main button.
-  protected override fallbackFocus(): HTMLElement | null {
-    return this.element.querySelector<HTMLElement>('.game__toggle');
+  private button(selector: string): HTMLElement | null {
+    return this.element.querySelector<HTMLElement>(selector);
   }
 
   protected _togglePlay(): void {

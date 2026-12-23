@@ -30,7 +30,19 @@ export abstract class UpdatableComponent<T extends object> extends Component<HTM
   update(config: T): void {
     if (sameValue(this.config, config)) return;
     this.config = config;
+    this.applyConfig();
+  }
+
+  // Shows the new config: a re-render by default. A component whose nodes must stay (a live region,
+  // a button pressed while it changes) patches them instead.
+  protected applyConfig(): void {
     this.refresh();
+  }
+
+  // Sets a text only when it changed: a live region isn't announced again for nothing.
+  protected patchText(selector: string, text: string): void {
+    const node = this.element.querySelector(selector);
+    if (node && node.textContent !== text) node.textContent = text;
   }
 
   // Re-renders, keeping the focus where it was.

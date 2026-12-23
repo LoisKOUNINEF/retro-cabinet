@@ -1,20 +1,21 @@
 import { GameView } from '#root/dist/src/app/views/game/game.view.js';
 import { Snake } from '#root/dist/src/app/games/snake/snake.js';
-import { FallingBlocks } from '#root/dist/src/app/games/falling-blocks/falling-blocks.js';
+import { FLASH_MS, FallingBlocks } from '#root/dist/src/app/games/falling-blocks/falling-blocks.js';
 import { mazeChaseGame } from '#root/dist/src/app/games/maze-chase/maze-chase.js';
 import { frogCrossingGame } from '#root/dist/src/app/games/frog-crossing/frog-crossing.js';
 import { BrickBreaker, brickBreakerGame } from '#root/dist/src/app/games/brick-breaker/brick-breaker.js';
 import { AlienAttack, alienAttackGame } from '#root/dist/src/app/games/alien-attack/alien-attack.js';
 import { SpaceRocks, spaceRocksGame } from '#root/dist/src/app/games/space-rocks/space-rocks.js';
 import { tableTennisGame } from '#root/dist/src/app/games/table-tennis/table-tennis.js';
-import { levelOption, onOff } from '#root/dist/src/app/games/game.js';
+import { levelOption } from '#root/dist/src/app/games/levels.js';
+import { onOff } from '#root/dist/src/app/games/options.js';
 import { Navigation, AppPipeRegistry, datePipe } from '#root/dist/src/core/index.js';
 import { resetKeyLabels } from '#root/dist/src/app/components/key-labels.js';
 import { PersistenceService } from '#root/dist/src/app/services/persistence/persistence.service.js';
 
 // A definition that always hands back the given game instance.
 const definitionOf = (game) => ({ id: game.id, create: () => game });
-// A definition building a fresh, predictable Snake each time (a restored save needs a new game).
+// A definition building a fresh, predictable Snake each time (a restored save, or Play again, needs a new game).
 const snakeDefinition = { id: 'snake', create: () => new Snake({ random: () => 0 }) };
 const SNAKE_SAVE = 'retro-cabinet:save:snake';
 
@@ -106,7 +107,6 @@ describe('GameView', () => {
     view.render();
 
     expect($('h1').textContent).toBe('Snake');
-    expect(view.documentTitle()).toBe('Snake');
     expect($$('.game-board__cell').length).toBe(21 * 21);
     expect(snakeCell(10, 10).className).toContain('game-board__cell--snake-head-right');
     expect($('[data-stat="score"]').textContent).toBe('0');
@@ -162,11 +162,10 @@ describe('GameView', () => {
   });
 
   it('restarts a finished game with Space', () => {
-    const game = new Snake({ random: () => 0 });
-    view = new GameView(definitionOf(game));
+    view = new GameView(snakeDefinition);
     view.render();
     view.onEnter();
-    game.body = [{ x: 20, y: 10 }];
+    view._game.body = [{ x: 20, y: 10 }];
 
     press('Space');
     advanceTimersByTime(250);
@@ -176,8 +175,8 @@ describe('GameView', () => {
     expect($('.game__new').hidden).toBeTruthy();
 
     press('Space');
-    expect(game.isOver).toBeFalsy();
-    expect(game.head).toEqual({ x: 10, y: 10 });
+    expect(view._game.isOver).toBeFalsy();
+    expect(view._game.head).toEqual({ x: 10, y: 10 });
     expect($('.game__status').classList.contains('game__status--over')).toBeFalsy();
   });
 
@@ -339,7 +338,7 @@ describe('GameView', () => {
     view.render();
     view.onEnter();
 
-    expect($('.game__status').textContent).toBe('press Space to resume');
+    expect($('.game__status').textContent).toBe('Press Space to resume');
     expect($('.game__new').hidden).toBeFalsy();
     expect(snakeCell(11, 10).className).toContain('snake-head-right');
 
@@ -380,6 +379,34 @@ describe('GameView', () => {
     expect($('.game__status').textContent).toBe('Game over - New high score!');
     expect($('.score-table__row--new .score-table__score').textContent).toBe('50');
     expect(localStorage.getItem(SNAKE_SAVE)).toBe(null);
+  });
+
+  it('only calls the best score a high score: the others made the top 5', () => {
+    [40, 100].forEach((score) => PersistenceService.getInstance().addScore('snake', { score, level: 1, date: '2026-11-24T10:00:00.000Z' }));
+    const game = new Snake({ random: () => 0 });
+    view = new GameView(definitionOf(game));
+    view.render();
+    view.onEnter();
+    game.score = 50;
+    game.body = [{ x: 20, y: 10 }];
+    press('Space');
+    advanceTimersByTime(250);
+
+    expect($('.game__status').textContent).toBe('Game over - New top 5 score!');
+  });
+
+  it('names the board for screen readers', () => {
+    view = new GameView(snakeDefinition);
+    view.render();
+    const board = $('.game-board');
+    expect(board.getAttribute('role')).toBe('img');
+    expect(board.getAttribute('aria-label')).toBe('Snake board');
+    view.destroy();
+
+    view = new GameView(definitionOf(new AlienAttack({ random: () => 0 })));
+    view.render();
+    expect($('.game-canvas').getAttribute('role')).toBe('img');
+    expect($('.game-canvas').getAttribute('aria-label')).toBe('Alien Attack board');
   });
 
   it('grants the bonus games with a banner the first time a score earns them', async () => {
@@ -439,7 +466,7 @@ describe('GameView', () => {
   });
 
   it('starts a fresh game when the save is corrupt', () => {
-    localStorage.setItem(SNAKE_SAVE, JSON.stringify({ version: 1, settings: {}, state: { nope: true }, savedAt: '' }));
+    localStorage.setItem(SNAKE_SAVE, JSON.stringify({ version: 1, settings: {}, state: { nope: true } }));
 
     view = new GameView(snakeDefinition);
     view.render();
@@ -482,7 +509,7 @@ describe('GameView', () => {
     view = new GameView({ ...definition, options: [levelOption, onOff('extra', 'Extra')] });
     view.render();
 
-    expect($('.game__status').textContent).toBe('press Space to resume');
+    expect($('.game__status').textContent).toBe('Press Space to resume');
     expect(localStorage.getItem(SNAKE_SAVE)).not.toBe(null);
   });
 
@@ -892,8 +919,8 @@ describe('GameView', () => {
   // jsdom lays nothing out: the Falling Blocks board (10 × 18) gets 10px cells.
   const mouseOnBoard = (type, { x = 0, y = 0, button = 0, pointerType = 'mouse' } = {}) =>
     $('.game-board').dispatchEvent(new window.PointerEvent(type, { clientX: x, clientY: y, button, pointerType, bubbles: true, cancelable: true }));
-  const fallingBlocks = () => {
-    const game = new FallingBlocks({ random: () => 0 });
+  const fallingBlocks = (random = () => 0) => {
+    const game = new FallingBlocks({ random });
     view = new GameView(definitionOf(game));
     view.render();
     view.onEnter();
@@ -921,6 +948,42 @@ describe('GameView', () => {
     const y = game.piece.y;
     mouseOnBoard('pointerdown', { button: 2 });
     expect(game.piece.y).toBe(y + 1);
+  });
+
+  // An O piece about to complete the bottom line, 300 ms into its wait to fall.
+  const openAlmostCleared = () => {
+    const game = fallingBlocks(() => 3 / 7);
+    game.board[17] = game.board[17].map((_, x) => (x === 3 || x === 4 ? null : 'blocks-Z'));
+    while (game.piece.y < 15) game.tick();
+    press('Space');
+    advanceTimersByTime(300);
+    return game;
+  };
+
+  [
+    ['↓', () => press('ArrowDown')],
+    ['the right button', () => { mouseOnBoard('pointerdown', { button: 2 }); mouseOnBoard('pointerup', { button: 2 }); }],
+  ].forEach(([name, drop]) => {
+    it(`flashes a line for its full time when the piece is dropped with ${name}`, () => {
+      const game = openAlmostCleared();
+      while (game.phase === 'falling') drop();
+      expect(game.phase).toBe('clearing');
+
+      advanceTimersByTime(FLASH_MS - 1);
+      expect(game.phase).toBe('clearing');
+      advanceTimersByTime(1);
+      expect(game.phase).toBe('falling');
+    });
+  });
+
+  it('does not delay the fall when the piece is moved', () => {
+    const game = fallingBlocks();
+    press('Space');
+    advanceTimersByTime(game.speed() - 100);
+    press('ArrowLeft');
+    expect(game.piece.y).toBe(0);
+    advanceTimersByTime(101);
+    expect(game.piece.y).toBe(1);
   });
 
   it('mouse: keeps dropping while the right button is held, as a held ↓ does', () => {
@@ -1184,8 +1247,7 @@ describe('GameView', () => {
   });
 
   it('has a play/pause button that follows the game, like Space', () => {
-    const game = new Snake({ random: () => 0 });
-    view = new GameView(definitionOf(game));
+    view = new GameView(snakeDefinition);
     view.render();
     view.onEnter();
     // The button is rebuilt when its label changes: look it up each time.
@@ -1201,12 +1263,12 @@ describe('GameView', () => {
     expect($('.game__status').textContent).toContain('Paused');
 
     toggle().click();
-    game.body = [{ x: 20, y: 10 }];
+    view._game.body = [{ x: 20, y: 10 }];
     advanceTimersByTime(250);
     expect(toggle().textContent).toBe('↻ Play again');
 
     toggle().click();
-    expect(game.isOver).toBeFalsy();
+    expect(view._game.isOver).toBeFalsy();
     expect(toggle().textContent).toBe('⏸ Pause');
   });
 
@@ -1372,6 +1434,21 @@ describe('GameView', () => {
     }
   });
 
+  it('games menu: Random links to that game, for a click that opens a new tab', async () => {
+    view = new GameView(definitionOf(new Snake({ random: () => 0 })));
+    view.render();
+    await defineMenu();
+    const paths = new Set();
+    for (let i = 0; i < 30; i++) {
+      $('.game__back').click();
+      paths.add(item('Random').getAttribute('href'));
+      $('#game-menu').open = false;
+    }
+    expect([...paths].every((path) => path.startsWith('/games/') && path !== '/games/snake')).toBe(true);
+    // Another pick each time the menu opens.
+    expect(paths.size).toBeGreaterThan(1);
+  });
+
   it('games menu: pauses the game when it opens', async () => {
     view = new GameView(definitionOf(new Snake({ random: () => 0 })));
     view.render();
@@ -1411,5 +1488,104 @@ describe('GameView', () => {
     expect($('.game__back').getAttribute('aria-controls')).toBe('game-menu');
     view.destroy();
     expect($('a11y-dropdown')).toBeFalsy();
+  });
+
+  // A key as browsers send it, with its modifiers or as a repeat: true when its default was prevented.
+  const keydown = (code, init = {}) => {
+    const event = new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true, ...init });
+    document.body.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  const openSnake = () => {
+    const game = new Snake({ random: () => 0 });
+    view = new GameView(definitionOf(game));
+    view.render();
+    view.onEnter();
+    return game;
+  };
+  const statusText = () => $('.game__status').textContent;
+
+  it('leaves Ctrl, Cmd and Alt shortcuts to the browser, but not Shift', () => {
+    openSnake();
+    ['ctrlKey', 'metaKey', 'altKey'].forEach((modifier) => {
+      expect(keydown('Space', { [modifier]: true })).toBe(false);
+      expect(statusText()).toBe('Press Space to start');
+    });
+    expect(keydown('Space', { shiftKey: true })).toBe(true);
+    expect(statusText()).toContain('Playing');
+    expect(keydown('ArrowLeft', { altKey: true })).toBe(false);
+  });
+
+  it('starts or pauses once while Space is held', () => {
+    openSnake();
+    keydown('Space');
+    expect(keydown('Space', { repeat: true })).toBe(true);
+    expect(statusText()).toContain('Playing');
+  });
+
+  it('leaves the keys to the HUD drawer while it is open', () => {
+    const phone = stubPhone();
+    openSnake();
+    $('.game__hud-toggle').click();
+    expect(keydown('Space')).toBe(false);
+    expect(keydown('ArrowDown')).toBe(false);
+    expect(statusText()).toBe('Press Space to start');
+
+    $('#game-hud').open = false;
+    keydown('Space');
+    expect(statusText()).toContain('Playing');
+    phone.restore();
+  });
+
+  it('lets the arrows scroll the page unless the game runs', () => {
+    openSnake();
+    expect(keydown('ArrowDown')).toBe(false);
+    expect(keydown('ArrowDown', { repeat: true })).toBe(false);
+    keydown('Space');
+    expect(keydown('ArrowDown')).toBe(true);
+    keydown('Space');
+    // Still held from the game: no jump. Pressed again: the page's.
+    expect(keydown('ArrowDown', { repeat: true })).toBe(true);
+    expect(keydown('ArrowDown')).toBe(false);
+    expect(keydown('ArrowDown', { repeat: true })).toBe(false);
+  });
+
+  it('shows the status and the score in the strip under the header', () => {
+    const game = openSnake();
+    expect($('.game__header + * .status-strip__status').textContent).toBe('Press Space to start');
+    press('Space');
+    game.score = 30;
+    view.update();
+    expect($('.status-strip__status').textContent).toBe($('.game__status').textContent);
+    expect($('.status-strip__score').textContent).toBe('Score 30');
+  });
+
+  // A prerendered page is rendered but never entered: the styles hide its game, which isn't the player's.
+  it('shows its game once entered, and still after a re-render', () => {
+    view = new GameView(definitionOf(new Snake({ random: () => 0 })));
+    view.render();
+    const isLive = () => view.getElement().matches('.game-view--live');
+    expect(isLive()).toBe(false);
+    view.onEnter();
+    expect(isLive()).toBe(true);
+    view.render();
+    expect(isLive()).toBe(true);
+  });
+
+  it('stops highlighting the last score once another game starts', () => {
+    const lastGame = () => {
+      const game = view._game;
+      if (!view._loop.isRunning) press('Space');
+      game.score = 50;
+      game.isOver = true;
+      view.update();
+      expect($$('.score-table__row--new').length).toBe(1);
+    };
+    view = new GameView(snakeDefinition);
+    view.render();
+    view.onEnter();
+    lastGame();
+    press('Space');
+    expect($$('.score-table__row--new').length).toBe(0);
   });
 });

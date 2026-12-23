@@ -1,5 +1,5 @@
 import { Component, html, nutinFor } from '../../../../core/index.js';
-import type { GameOption } from '../../../games/game.js';
+import type { GameOption } from '../../../games/options.js';
 
 export interface OptionSelect extends Omit<GameOption, 'defaultValue'> {
   // The chosen value.

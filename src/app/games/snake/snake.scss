@@ -1,0 +1,85 @@
+@use "sass:list";
+@use "sass:map";
+@use "mixins";
+
+// The game's cells on the shared board (components/game-board), named by its cells().
+.game-board__cell {
+  // Snake: the body fills its cell, the head is rounded towards where it's going.
+  $snake: rgb(78, 211, 56);
+  // A discreet version of the falling blocks' look: a faint shine, a thin bevel and a small
+  // halo, raised above the empty cells so the halo shows on them.
+  $snake-shine: linear-gradient(135deg, rgba(255, 255, 255, 0.2), transparent 40%);
+  $snake-halo: 0 0 calc(var(--cell-size) / 6) rgba(78, 211, 56, 0.35);
+  $snake-bevel: max(1px, calc(var(--cell-size) * 0.06));
+  // Two small eyes near the front of the head, for each heading.
+  $eyes: ('up': (30% 35%, 70% 35%), 'down': (30% 65%, 70% 65%), 'left': (35% 30%, 35% 70%), 'right': (65% 30%, 65% 70%));
+
+  &--snake,
+  &[class*='--snake-head-'],
+  &--food,
+  &[class*='--bonus-'] {
+    position: relative;
+    z-index: 1;
+  }
+
+  &--snake {
+    background: $snake-shine, $snake;
+    box-shadow:
+      inset $snake-bevel $snake-bevel rgba(255, 255, 255, 0.25),
+      inset calc(-1 * #{$snake-bevel}) calc(-1 * #{$snake-bevel}) rgba(0, 0, 0, 0.25),
+      $snake-halo;
+  }
+
+  $head-radii: ('up': 50% 50% 0 0, 'down': 0 0 50% 50%, 'left': 50% 0 0 50%, 'right': 0 50% 50% 0);
+  @each $heading, $radius in $head-radii {
+    $eye-positions: map.get($eyes, $heading);
+    &--snake-head-#{$heading} {
+      @include mixins.shape((
+        radial-gradient(circle at list.nth($eye-positions, 1), #0f2a0f 0 8%, transparent 10%),
+        radial-gradient(circle at list.nth($eye-positions, 2), #0f2a0f 0 8%, transparent 10%),
+        $snake-shine,
+        $snake
+      ), $radius);
+
+      &::after { box-shadow: $snake-halo; }
+    }
+  }
+
+  // The food: a red apple with a small shine and a soft red halo.
+  &--food {
+    @include mixins.shape((radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.7) 0 10%, transparent 14%), rgb(227, 78, 78)), 50%);
+
+    &::after { box-shadow: 0 0 calc(var(--cell-size) / 5) rgba(227, 78, 78, 0.45); }
+  }
+
+  // Bonus food: a golden apple, and a smaller purple berry. Both blink before they go.
+  $shine: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.7) 0 10%, transparent 14%);
+  &--bonus-golden,
+  &--bonus-golden-ending {
+    @include mixins.shape(($shine, rgb(255, 200, 40)), 50%);
+
+    &::after { box-shadow: 0 0 calc(var(--cell-size) / 4) rgba(255, 200, 40, 0.6); }
+  }
+
+  &--bonus-shrink,
+  &--bonus-shrink-ending {
+    @include mixins.shape((radial-gradient(circle at 40% 35%, rgba(255, 255, 255, 0.7) 0 8%, transparent 12%),
+      radial-gradient(circle, rgb(170, 90, 230) 0 55%, transparent 60%)), 50%);
+
+    &::after { box-shadow: 0 0 calc(var(--cell-size) / 5) rgba(170, 90, 230, 0.45); }
+  }
+
+  &[class*='--bonus-'][class$='-ending']::after { animation: bonus-blink 0.4s steps(1) infinite; }
+}
+
+@keyframes bonus-blink {
+  50% { opacity: 0.25; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  // An ending bonus fades instead of blinking.
+  .game-board__cell[class*='--bonus-'][class$='-ending']::after {
+    animation: none;
+    opacity: 0.5;
+  }
+}

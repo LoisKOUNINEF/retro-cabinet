@@ -1,4 +1,5 @@
 import { Navigation, View, html } from '../../../core/index.js';
+import { BONUS_PATH } from '../../games/bonus/registry.js';
 
 const template = html`__TEMPLATE_PLACEHOLDER__`;
 
@@ -17,6 +18,6 @@ export class NotFoundView extends View {
 
   // Dopefish lives!
   protected _openBonus(): void {
-    Navigation.navigateTo('/bonus');
+    Navigation.navigateTo(BONUS_PATH);
   }
 }

@@ -61,11 +61,11 @@
   background: var(--surface-elevated);
   cursor: pointer;
 
-  &:disabled {
+  &[aria-disabled="true"] {
     cursor: default;
   }
 
-  &:not(:disabled):hover {
+  &:not([aria-disabled="true"]):hover {
     border-color: var(--text-secondary);
   }
 
@@ -82,12 +82,12 @@
 
   &--shown,
   &--revealed {
-    background: #000;
+    background: var(--board);
     border-color: var(--text-secondary);
   }
 
   &--found {
-    background: #000;
+    background: var(--board);
     border-color: var(--primary);
 
     .matching-pairs-board__face {

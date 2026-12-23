@@ -1,5 +1,5 @@
 import { MinefieldBoardComponent } from '#root/dist/src/app/components/minefield-board/minefield-board.component.js';
-import { LONG_PRESS_MS } from '#root/dist/src/app/components/minefield-board/minefield-cell/minefield-cell.component.js';
+import { LONG_PRESS_MS } from '#root/dist/src/app/components/minefield-board/long-press.js';
 
 const config = (overrides = {}) => ({
   rows: 3,
@@ -65,6 +65,16 @@ describe('MinefieldBoardComponent', () => {
     useRealTimers();
   });
 
+  it('digs with the mouse after a long press that no click ended', () => {
+    useFakeTimers();
+    cell(6).dispatchEvent(new window.PointerEvent('pointerdown', { pointerType: 'touch' }));
+    advanceTimersByTime(LONG_PRESS_MS);
+    cell(7).dispatchEvent(new window.PointerEvent('pointerdown', { pointerType: 'mouse' }));
+    cell(7).click();
+    expect(picks).toEqual([[6, 'flag'], [7, 'dig']]);
+    useRealTimers();
+  });
+
   it('shows numbers, flags and mines, only rebuilding the cells that changed', () => {
     const untouched = cell(8);
     const cells = config().cells.map((c) => ({ ...c }));
@@ -87,5 +97,11 @@ describe('MinefieldBoardComponent', () => {
     expect(mode('flag').getAttribute('aria-pressed')).toBe('true');
     cell(0).click();
     expect(picks).toEqual([[0, 'flag']]);
+  });
+
+  it('tells how its cells are laid out, or nothing without styles', () => {
+    expect(board.layout()).toBe(undefined);
+    Object.assign($('.minefield__grid').style, { display: 'grid', gridTemplateColumns: '10px 10px', gridAutoFlow: 'column' });
+    expect(board.layout()).toEqual({ columns: 2, byColumn: true });
   });
 });

@@ -1,12 +1,5 @@
-import type { GameOption } from '../../game.js';
 
-export const BOARD_OPTION: GameOption<'english' | 'european'> = {
-  key: 'board',
-  label: 'Board',
-  choices: [{ value: 'english', label: 'English (33)' }, { value: 'european', label: 'European (37)' }],
-};
-
-export type BoardName = typeof BOARD_OPTION.choices[number]['value'];
+export type BoardName = 'english' | 'european';
 
 // Both boards fit a 7×7 grid: a hole is at row * SIZE + column.
 export const SIZE = 7;

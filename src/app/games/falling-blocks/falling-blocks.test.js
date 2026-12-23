@@ -386,4 +386,14 @@ describe('Falling Blocks', () => {
       expect(game.piece.shape).toBe(shape);
     }
   });
+
+  it('ends when the next piece has no room, rather than letting it fall through a block', () => {
+    const game = new FallingBlocks({ random: alwaysI });
+    for (let i = 0; i < 5; i++) game.handleKey('ArrowLeft');
+    game.board[2][4] = 'blocks-Z';
+    dropToBottom(game);
+    expect(game.phase).toBe('curtain');
+    for (let i = 0; i < 18; i++) game.tick();
+    expect(game.isOver).toBe(true);
+  });
 });

@@ -1,8 +1,11 @@
-import {
-  applyFields, autoFireOption, cryptoRandom, isFireKey, isOn, FIRE_KEYS, levelFrom, levelOption, livesFrom, livesOption, onOff,
-  pick, pickFields, rotate, withSpeed, wrap,
-  type CanvasGame, type GameDefinition, type KeyHint, type MouseButton, type Random, type Snapshot, type TouchLayout,
-} from '../game.js';
+import type { CanvasGame, GameDefinition } from '../game.js';
+import { FIRE_KEYS, type KeyHint, type MouseButton, type TouchLayout } from '../controls.js';
+import { stepCount, rotateVelocity, withSpeed, wrap } from '../geometry.js';
+import { levelFrom, levelOption } from '../levels.js';
+import { autoFireOption, isOn, livesFrom, livesOption, onOff } from '../options.js';
+import { cryptoRandom, pick, type Random } from '../random.js';
+import { applyFields, pickFields, type Snapshot } from '../saving.js';
+import { Trigger, fireHint, fireTouch } from '../trigger.js';
 import { drawSpaceRocks } from './space-rocks.draw.js';
 import {
   BULLET_RADIUS, HEIGHT, ROCK_POINTS, ROCKS, SAUCERS, SHIP_RADIUS, WIDTH,
@@ -76,9 +79,9 @@ export class SpaceRocks implements CanvasGame {
   get rules(): string[] {
     return [
       'Goal: clear every rock; big ones split into smaller ones.',
-      'Rocks score 20, 50, then 100 for the smallest.',
-      'A collision costs a life. Extra life every 10,000.',
-      ...(this.options.saucers ? ['Saucers shoot at you: 200 or 1000 points.'] : []),
+      `Rocks score ${ROCKS.large.points}, ${ROCKS.medium.points}, then ${ROCKS.small.points} for the smallest.`,
+      `A collision costs a life. Extra life every ${EXTRA_LIFE_EVERY.toLocaleString('en')}.`,
+      ...(this.options.saucers ? [`Saucers shoot at you: ${SAUCERS.large.points} or ${SAUCERS.small.points} points.`] : []),
       ...(this.options.hyperspace ? ['Hyperspace: a random jump, with a small risk of crashing.'] : []),
     ];
   }
@@ -103,7 +106,8 @@ export class SpaceRocks implements CanvasGame {
   saucer: Saucer | null = null;
   saucerBullets: Bullet[] = [];
   invulnerableMs = 0;
-  private _held = { left: false, right: false, thrust: false, fire: false };
+  private _held = { left: false, right: false, thrust: false };
+  private readonly _trigger = new Trigger(FIRE_KEYS, () => this.fire());
   private _fireMs = 0;
   // Countdown to the next wave once the field is clear (null while rocks remain).
   private _nextWaveMs: number | null = null;
@@ -116,16 +120,15 @@ export class SpaceRocks implements CanvasGame {
 
   constructor(private readonly options: SpaceRocksOptions = {}) {
     this.random = options.random ?? cryptoRandom;
-    // On touch the stick turns and thrusts (up), and hyperspaces (down) if enabled.
+    // On touch the D-pad turns and thrusts (up), and hyperspaces (down) if enabled.
     this.touch = {
       directions: options.hyperspace ? ['left', 'right', 'up', 'down'] : ['left', 'right', 'up'],
-      action: { label: options.autoFire ? 'Hold' : 'Fire', code: FIRE_KEYS[0]! },
-      ...(options.autoFire && { autoFire: true }),
+      ...fireTouch(FIRE_KEYS[0]!, options.autoFire),
     };
     this.keyHints = [
       { action: 'Turn', codes: ['ArrowLeft', 'ArrowRight'] },
       { action: 'Thrust', codes: ['ArrowUp'] },
-      { action: options.autoFire ? 'Hold fire' : 'Fire', codes: FIRE_KEYS },
+      fireHint(FIRE_KEYS, options.autoFire),
       ...(options.hyperspace ? [{ action: 'Hyperspace', codes: ['ArrowDown'] }] : []),
     ];
     this.mouseHint = `Mouse: aim, ${options.autoFire ? 'hold the button to hold fire' : 'click to fire'}, right button to thrust`
@@ -159,7 +162,7 @@ export class SpaceRocks implements CanvasGame {
     this._hyperspaceMs = Math.max(0, this._hyperspaceMs - dt);
 
     this.steerShip(seconds);
-    if (this._held.fire) this.fire();
+    this._trigger.tick();
     this.rocks.forEach((rock) => this.move(rock, seconds));
     this.moveSaucer(dt, seconds);
     this.bullets = this.moveBullets(this.bullets, dt, (bullet) => this.playerBulletHits(bullet));
@@ -181,21 +184,19 @@ export class SpaceRocks implements CanvasGame {
     if (code === 'ArrowRight') this._held.right = true;
     if (code === 'ArrowUp') this._held.thrust = true;
     if (code === 'ArrowDown') this.hyperspace();
-    if (isFireKey(code)) {
-      this._held.fire = true;
-      this.fire();
-    }
+    this._trigger.press(code);
   }
 
   handleKeyUp(code: string): void {
     if (code === 'ArrowLeft') this._held.left = false;
     if (code === 'ArrowRight') this._held.right = false;
     if (code === 'ArrowUp') this._held.thrust = false;
-    if (isFireKey(code)) this._held.fire = false;
+    this._trigger.release(code);
   }
 
   releaseKeys(): void {
-    this._held = { left: false, right: false, thrust: false, fire: false };
+    this._held = { left: false, right: false, thrust: false };
+    this._trigger.releaseAll();
     this._mouseAim = null;
   }
 
@@ -204,16 +205,16 @@ export class SpaceRocks implements CanvasGame {
     this._mouseAim = { x, y };
   }
 
-  // Left fires (and keeps firing while held), as Space does; right thrusts while held, as ↑ does;
+  // Left fires (and keeps firing while held), as the fire keys do; right thrusts while held, as ↑ does;
   // a wheel click jumps to hyperspace, as ↓ does.
   handleMouseDown(button: MouseButton): void {
-    if (button === 'left') this.handleKey(FIRE_KEYS[0]!);
+    this._trigger.mouseDown(button);
     if (button === 'right') this.handleKey('ArrowUp');
     if (button === 'middle') this.hyperspace();
   }
 
   handleMouseUp(button: MouseButton): void {
-    if (button === 'left') this.handleKeyUp(FIRE_KEYS[0]!);
+    this._trigger.mouseUp(button);
     if (button === 'right') this.handleKeyUp('ArrowUp');
   }
 
@@ -304,8 +305,8 @@ export class SpaceRocks implements CanvasGame {
       this.splitRock(rock);
       return this.loseLife();
     }
-    if (this.saucer && touches(this.saucer, this.saucerRadius(this.saucer))) {
-      this.saucer = null;
+    if (this.touchesSaucer(ship, SHIP_RADIUS)) {
+      this.removeSaucer();
       return this.loseLife();
     }
     const bullet = this.saucerBullets.find((b) => touches(b, BULLET_RADIUS));
@@ -365,7 +366,7 @@ export class SpaceRocks implements CanvasGame {
     return bullets.filter((bullet) => {
       bullet.life -= dt;
       if (bullet.life <= 0) return false;
-      const steps = Math.max(1, Math.ceil((Math.hypot(bullet.vx, bullet.vy) * seconds) / SUBSTEP));
+      const steps = stepCount(Math.hypot(bullet.vx, bullet.vy) * seconds, SUBSTEP);
       for (let i = 0; i < steps; i++) {
         this.move(bullet, seconds / steps);
         if (hits(bullet)) return false;
@@ -382,10 +383,9 @@ export class SpaceRocks implements CanvasGame {
       return true;
     }
     const saucer = this.saucer;
-    if (saucer && wrappedDistance(bullet, saucer) < this.saucerRadius(saucer)) {
+    if (saucer && this.touchesSaucer(bullet)) {
       this.addScore(saucer.small ? SAUCERS.small.points : SAUCERS.large.points);
-      this.saucer = null;
-      this._saucerMs = this.nextSaucerDelay();
+      this.removeSaucer();
       return true;
     }
     return false;
@@ -413,6 +413,19 @@ export class SpaceRocks implements CanvasGame {
     return saucer.small ? SAUCERS.small.radius : SAUCERS.large.radius;
   }
 
+  // It doesn't wrap sideways: off one side of the screen, it isn't at the other.
+  private touchesSaucer(thing: Mover, radius = 0): boolean {
+    if (!this.saucer) return false;
+    const dx = this.saucer.x - thing.x;
+    const { dy } = wrappedOffset(thing, this.saucer);
+    return Math.hypot(dx, dy) < radius + this.saucerRadius(this.saucer);
+  }
+
+  private removeSaucer(): void {
+    this.saucer = null;
+    this._saucerMs = this.nextSaucerDelay();
+  }
+
   private nextSaucerDelay(): number {
     return SAUCER_MIN_MS + this.random() * (SAUCER_MAX_MS - SAUCER_MIN_MS);
   }
@@ -429,8 +442,7 @@ export class SpaceRocks implements CanvasGame {
     saucer.x += saucer.vx * seconds;
     saucer.y = wrap(saucer.y + saucer.vy * seconds, HEIGHT);
     if (saucer.x < -SAUCERS.large.radius * 2 || saucer.x > WIDTH + SAUCERS.large.radius * 2) {
-      this.saucer = null;
-      this._saucerMs = this.nextSaucerDelay();
+      this.removeSaucer();
       return;
     }
     saucer.turnMs -= dt;
@@ -439,7 +451,8 @@ export class SpaceRocks implements CanvasGame {
       saucer.turnMs = SAUCER_TURN_MS;
     }
     saucer.fireMs -= dt;
-    if (saucer.fireMs <= 0) {
+    // It crosses the edges slowly: off the screen, it holds its fire.
+    if (saucer.fireMs <= 0 && saucer.x >= 0 && saucer.x <= WIDTH) {
       this.saucerFire(saucer);
       saucer.fireMs = SAUCER_FIRE_MS;
     }
@@ -470,8 +483,8 @@ export class SpaceRocks implements CanvasGame {
     } else {
       angle = this.random() * Math.PI * 2;
     }
-    const velocity = rotate({ vx: 0, vy: -SAUCER_BULLET_SPEED }, angle);
-    this.saucerBullets.push({ x: wrap(saucer.x, WIDTH), y: saucer.y, ...velocity, life: SAUCER_BULLET_LIFE_MS });
+    const velocity = rotateVelocity({ vx: 0, vy: -SAUCER_BULLET_SPEED }, angle);
+    this.saucerBullets.push({ x: saucer.x, y: saucer.y, ...velocity, life: SAUCER_BULLET_LIFE_MS });
   }
 
   private move(thing: Mover, seconds: number): void {

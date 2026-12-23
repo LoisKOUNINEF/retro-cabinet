@@ -1,5 +1,6 @@
-import { pick, type Random } from '../../game.js';
-import { MISTAKE_CHANCE, type Difficulty } from '../turns.js';
+import type { Difficulty } from '../../options.js';
+import { pick, type Random } from '../../random.js';
+import { MISTAKE_CHANCE } from '../turns.js';
 import { Board, other, type Player } from './board.js';
 
 // Easy plays a line that gives nothing away this share of the time; otherwise any line.
@@ -64,27 +65,33 @@ export function components(board: Board): Component[] | null {
   });
 }
 
-// The best the player who has to open a component can do (their boxes minus the other's), when
-// both play well. The other player takes the opened component whole and moves next, or takes all
-// but its last 2 boxes (4 of a loop), handing those back to keep the control.
-export function endgameValue(parts: readonly { size: number; loop: boolean }[], memo = new Map<string, number>()): number {
+interface Part {
+  size: number;
+  loop: boolean;
+}
+
+// What opening `part` is worth to the player who opens it (their boxes minus the other's), when
+// both play well and `rest` is worth that much to whoever has to open next. The other player takes
+// it whole and opens next, or takes all but its last 2 boxes (4 of a loop), handing those back
+// to keep the control.
+function openingValue({ size, loop }: Part, rest: number): number {
+  const kept = loop ? 4 : 2;
+  const canDecline = loop || size >= 3;
+  return -Math.max(size + rest, canDecline ? size - 2 * kept - rest : -Infinity);
+}
+
+// The best the player who has to open a component can do (see openingValue).
+export function endgameValue(parts: readonly Part[], memo = new Map<string, number>()): number {
   if (!parts.length) return 0;
   const key = parts.map(({ size, loop }) => `${loop ? 'L' : 'C'}${size}`).sort().join(',');
   const known = memo.get(key);
   if (known !== undefined) return known;
-  let best = -Infinity;
-  parts.forEach(({ size, loop }, i) => {
-    const rest = endgameValue(parts.filter((_, j) => j !== i), memo);
-    const kept = loop ? 4 : 2;
-    const canDecline = loop || size >= 3;
-    const theirs = Math.max(size + rest, canDecline ? size - 2 * kept - rest : -Infinity);
-    best = Math.max(best, -theirs);
-  });
+  const best = Math.max(...parts.map((part, i) => openingValue(part, endgameValue(parts.filter((_, j) => j !== i), memo))));
   memo.set(key, best);
   return best;
 }
 
-const sizes = (parts: Component[]) => parts.map(({ boxes, loop }) => ({ size: boxes.length, loop }));
+const sizes = (parts: Component[]): Part[] => parts.map(({ boxes, loop }) => ({ size: boxes.length, loop }));
 
 // Hard, with boxes to take: all of them, unless handing the last 2 of a chain (4 of a loop) back
 // keeps the control and pays more. Returns the line to draw.
@@ -128,16 +135,8 @@ function openComponent(board: Board, ai: Player, careful: boolean): number {
   const parts = careful ? components(board) : null;
   if (parts?.length) {
     const memo = new Map<string, number>();
-    let best: { part: Component; value: number } | null = null;
-    parts.forEach((part, i) => {
-      const rest = endgameValue(sizes(parts.filter((_, j) => j !== i)), memo);
-      const size = part.boxes.length;
-      const kept = part.loop ? 4 : 2;
-      const canDecline = part.loop || size >= 3;
-      const value = -Math.max(size + rest, canDecline ? size - 2 * kept - rest : -Infinity);
-      if (!best || value > best.value) best = { part, value };
-    });
-    const { part } = best!;
+    const values = sizes(parts).map((part, i, all) => openingValue(part, endgameValue(all.filter((_, j) => j !== i), memo)));
+    const part = parts[values.indexOf(Math.max(...values))]!;
     const lines = free.filter((line) => board.boxesOf(line).some((box) => part.boxes.includes(box)));
     // A chain of 2 is opened in its middle: it can't be handed back.
     const middle = part.boxes.length === 2 && !part.loop ? lines.find((line) => board.boxesOf(line).length === 2 && board.boxesOf(line).every((box) => part.boxes.includes(box))) : undefined;

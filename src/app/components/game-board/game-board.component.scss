@@ -29,10 +29,22 @@
   width: max-content;
 }
 
-// Each game styles its own cells (games/games.scss): .game-board__cell--<name>.
+// Each game styles its own cells (e.g. games/snake/snake.scss): .game-board__cell--<name>.
 .game-board__cell {
   box-sizing: border-box;
   border-right: 1px solid var(--grid-line);
   border-bottom: 1px solid var(--grid-line);
-  background: #000;
+  background: var(--board);
+}
+
+// Cells about to vanish flash: Falling Blocks' lines, Jewel Drop's jewels.
+@keyframes cell-flash {
+  50% { background: #fff; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-board__cell[class*='-flash'] {
+    outline: 2px solid #fff;
+    outline-offset: -2px;
+  }
 }

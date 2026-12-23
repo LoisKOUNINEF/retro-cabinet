@@ -5,5 +5,5 @@
   data-focus-key="pit-${pit.index}"
   data-event="click:_select"
   aria-label="Pit ${pit.index + 1}: ${seedsLabel(pit.seeds)}"
-  ${pit.disabled ? 'disabled' : ''}
+  aria-disabled="${String(pit.disabled)}"
 ><span class="wari__key" aria-hidden="true">${pit.index + 1}</span>${pixelArt(seedSprite(pit.seeds), 'wari__seeds')}<span class="wari__count" aria-hidden="true">${pit.seeds}</span></button>

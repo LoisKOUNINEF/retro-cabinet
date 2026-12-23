@@ -1,18 +1,8 @@
-import { PegSolitaireBoardComponent, type PegSolitaireBoardConfig } from '../../../components/peg-solitaire-board/peg-solitaire-board.component.js';
-import type { Stat } from '../../../components/stats/stat/stat.component.js';
-import type { TallyResult } from '../../../services/persistence/persistence.service.js';
-import { applyFields, pickFields, ARROW_DIRECTIONS, choiceOf, isOn, onOff, type GameOption, type Random, type Settings, ARROW_CODES, PICK_CODES, type KeyHint, type Snapshot } from '../../game.js';
-import { clickHint, type BonusGame, type BonusGameDefinition } from '../bonus-game.js';
-import { BOARD_OPTION, CENTRE, LAYOUTS, SIZE, hasMoves, jumps, onBoard, startPegs, type BoardName, type Jump, type Layout } from './boards.js';
-
-// Moves may be taken back, one at a time, until the round ends.
-export const UNDO_OPTION = onOff('undo', 'Undo');
-
-// The last peg has to end in the centre to win. English board only: no round on the
-// European one can end there (see boards.ts).
-export const CENTRE_OPTION = onOff('centre', 'Finish in the centre');
-
-export const PEG_SOLITAIRE_OPTIONS: GameOption[] = [BOARD_OPTION, UNDO_OPTION, CENTRE_OPTION];
+import type { Stat, TallyResult } from '../../results.js';
+import { ARROW_DIRECTIONS, ARROW_CODES, PICK_CODES, type KeyHint } from '../../controls.js';
+import { applyFields, pickFields, type Snapshot } from '../../saving.js';
+import { clickHint, type BonusGame } from '../bonus-game.js';
+import { CENTRE, LAYOUTS, SIZE, hasMoves, jumps, onBoard, startPegs, type BoardName, type Jump, type Layout } from './boards.js';
 
 export interface PegSolitaireOptions {
   board: BoardName;
@@ -54,13 +44,13 @@ export class PegSolitaire implements BonusGame {
   // The centre rule applies: its option is on, on the English board.
   readonly centreFinish: boolean;
   // A peg or not, for each cell of the 7×7 grid (always false off the board).
-  readonly pegs: boolean[];
+  pegs: boolean[];
   // The peg picked to jump.
   selected: number | null = null;
   // The keyboard cursor's hole.
   cursor = CENTRE;
   // The moves played, the last one last.
-  readonly history: Jump[] = [];
+  history: Jump[] = [];
 
   constructor({ board, undo, centre }: PegSolitaireOptions) {
     this.board = board;
@@ -88,7 +78,7 @@ export class PegSolitaire implements BonusGame {
   }
 
   get status(): string {
-    if (this.isOver) return `${this.result()} Press Enter or New round to play again.`;
+    if (this.isOver) return this.result();
     return this.selected === null ? 'Pick a peg to jump.' : 'Jump to a highlighted hole.';
   }
 
@@ -115,9 +105,6 @@ export class PegSolitaire implements BonusGame {
       || this.targets.some((jump) => jump.to === index)
       || jumps(this.layout, this.pegs, index).length > 0;
   }
-
-  // Nothing ever runs on its own: the round waits for the player.
-  readonly awaitsPlayer = true;
 
   snapshot(): Snapshot {
     return pickFields(this, SAVED_FIELDS);
@@ -207,41 +194,3 @@ export class PegSolitaire implements BonusGame {
     return true;
   }
 }
-
-export const pegSolitaireGame: BonusGameDefinition<PegSolitaire, PegSolitaireBoardConfig> = {
-  id: 'peg-solitaire',
-  options: PEG_SOLITAIRE_OPTIONS,
-  create: (settings: Settings, _random: Random) => new PegSolitaire({
-    board: choiceOf(settings, BOARD_OPTION),
-    undo: isOn(settings, UNDO_OPTION),
-    centre: isOn(settings, CENTRE_OPTION),
-  }),
-  board: {
-    create: (el, config, onSelect) => new PegSolitaireBoardComponent(el, config, onSelect),
-    config: (game) => {
-      const targets = game.targets.map((jump) => jump.to);
-      return {
-        holes: game.pegs.map((peg, i) => ({
-          state: !onBoard(game.layout, i) ? 'off' as const : peg ? 'peg' as const : 'empty' as const,
-          selected: i === game.selected,
-          target: targets.includes(i),
-          disabled: !game.canPick(i),
-        })),
-        cursor: game.cursor,
-        centre: game.centreFinish ? CENTRE : null,
-        // null: the option is off, no Undo button.
-        canUndo: game.undo ? game.canUndo : null,
-      };
-    },
-  },
-  // A tally, and the fewest pegs left in any round, per board (and, on the English board, centre rule).
-  results: {
-    kind: 'tally',
-    key: (settings) => {
-      const board = choiceOf(settings, BOARD_OPTION);
-      return board === 'english' ? `${board}-${choiceOf(settings, CENTRE_OPTION)}` : board;
-    },
-    draws: false,
-    best: { label: 'Fewest pegs left', score: (game) => game.pegsLeft, everyRound: true },
-  },
-};

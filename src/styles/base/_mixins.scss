@@ -1,10 +1,8 @@
 @use "sass:map";
 
+// Phones: also PHONE_QUERY in views/game/hud-drawer.ts (a test keeps them the same).
 $breakpoints: (
-  small: 576px,
   medium: 768px,
-  large: 992px,
-  largest: 1201px,
 );
 
 @mixin respond-to($breakpoint) {
@@ -42,5 +40,32 @@ $breakpoints: (
     &:hover {
       @content;
     }
+  }
+}
+
+// Touch devices: a finger as main pointer, or a touch seen during the visit (components/touch-device.ts).
+@mixin on-touch {
+  @media (pointer: coarse) {
+    @content;
+  }
+
+  .touch & {
+    @content;
+  }
+}
+
+// The boards' own buttons (Undo, Dig/Flag, the fleet's…).
+@mixin board-button($padding: 0.5rem 1rem, $border-width: 3px, $radius: 8px) {
+  padding: $padding;
+  border: $border-width solid var(--border);
+  border-radius: $radius;
+  background: var(--surface-elevated);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.6;
   }
 }

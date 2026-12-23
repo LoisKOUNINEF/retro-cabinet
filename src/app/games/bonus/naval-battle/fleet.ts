@@ -1,4 +1,5 @@
-import { pick, type Random } from '../../game.js';
+import { pick, type Random } from '../../random.js';
+import { neighbours } from '../grid.js';
 
 // The grid's side: 10 × 10 cells, row by row.
 export const GRID = 10;
@@ -39,19 +40,7 @@ export function shipCells(size: number, { start, horizontal }: Placement): numbe
 }
 
 // The 8 cells around a cell, inside the grid.
-export function around(cell: number): number[] {
-  const row = Math.floor(cell / GRID);
-  const column = cell % GRID;
-  const cells: number[] = [];
-  for (let dr = -1; dr <= 1; dr++) {
-    for (let dc = -1; dc <= 1; dc++) {
-      const r = row + dr;
-      const c = column + dc;
-      if ((dr || dc) && r >= 0 && r < GRID && c >= 0 && c < GRID) cells.push(r * GRID + c);
-    }
-  }
-  return cells;
-}
+export const around = (cell: number) => neighbours(cell, GRID, GRID);
 
 // Up, down, left and right, inside the grid.
 export function sideNeighbours(cell: number): number[] {
@@ -161,21 +150,3 @@ export class Waters {
     return { result: this.isSunk(ship) ? 'sunk' : 'hit', ship };
   }
 }
-
-// Shown on a cell hit, and a cell missed.
-export const HIT_SPRITE = [
-  '#..#..#',
-  '.#.#.#.',
-  '..###..',
-  '#######',
-  '..###..',
-  '.#.#.#.',
-  '#..#..#',
-];
-export const MISS_SPRITE = [
-  '.....',
-  '.###.',
-  '.#.#.',
-  '.###.',
-  '.....',
-];

@@ -1,4 +1,4 @@
-import type { Rect } from '../game.js';
+import { wrap, type Rect } from '../geometry.js';
 
 // Screen layout, in logical units (16px tiles, as in the arcade): the canvas scales them.
 export const TILE = 16;
@@ -27,6 +27,9 @@ export const BAYS: Rect[] = [1, 4, 7, 10, 13].map((col) => ({
 
 export type LaneKind = 'log' | 'turtle' | 'car' | 'bulldozer' | 'racer' | 'truck';
 
+// +1 moves right, -1 moves left.
+export type Direction = 1 | -1;
+
 export interface Lane {
   row: number;
   kind: LaneKind;
@@ -34,8 +37,7 @@ export interface Lane {
   // '~' turtles that dive when the diving-turtles option is on, 'C' a log that turns
   // into a crocodile on later levels.
   pattern: string;
-  // +1 moves right, -1 moves left.
-  direction: 1 | -1;
+  direction: Direction;
   // px per second on level 1.
   speed: number;
 }
@@ -66,6 +68,9 @@ export const LANES: Lane[] = [
   { row: 11, kind: 'car',       pattern: '....=......=...', direction: -1, speed: 16 },
 ];
 
+// The log row by the median, where the lady frog and the log snake ride.
+export const LOG_LANE = LANES.findIndex((lane) => lane.row === 5);
+
 // One log, vehicle or group of turtles, at its position before the lane moves.
 export interface LaneObject {
   x: number;
@@ -74,6 +79,13 @@ export interface LaneObject {
   diving: boolean;
   // A 'C' log: a crocodile on later levels.
   crocodile: boolean;
+}
+
+// Where an object of a lane is now; index: its place in the lane.
+export interface LaneRect {
+  rect: Rect;
+  object: LaneObject;
+  index: number;
 }
 
 // Each run of the same char ('=', '~' or 'C') in the pattern is one object.
@@ -88,12 +100,10 @@ export function laneObjects(lane: Lane): LaneObject[] {
   return objects;
 }
 
-const mod = (n: number, m: number) => ((n % m) + m) % m;
-
 // Where an object is drawn once its lane has moved by offset px. Lanes loop around: an
 // object crossing an edge is in two places at once, half on each side.
 export function objectRects(object: LaneObject, row: number, offset: number): Rect[] {
-  const x = mod(object.x + offset, WIDTH);
+  const x = wrap(object.x + offset, WIDTH);
   const rect = { x, y: row * TILE, width: object.width, height: TILE };
   return x + object.width > WIDTH ? [rect, { ...rect, x: x - WIDTH }] : [rect];
 }

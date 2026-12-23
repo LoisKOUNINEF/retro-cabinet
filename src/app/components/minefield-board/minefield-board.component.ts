@@ -1,6 +1,10 @@
 import { html } from '../../../core/index.js';
-import type { CellState } from '../../games/bonus/minefield/minefield.js';
+import { cellNameAt } from '../../games/bonus/grid.js';
+import type { CellState } from '../../games/bonus/minefield/rules.js';
+import type { GridLayout } from '../../games/bonus/grid.js';
+import { gridLayoutOf } from '../grid-layout.js';
 import { UpdatableComponent } from '../updatable-component.js';
+import { LongPress } from './long-press.js';
 import { MinefieldCellComponent, type MinefieldCell } from './minefield-cell/minefield-cell.component.js';
 
 // A cell as shown: as played, then once the round is lost, the mines, the one dug and the wrong flags.
@@ -32,9 +36,9 @@ const VIEW_LABEL: Record<Exclude<MinefieldView, 'open'>, string> = {
   wrong: 'wrong flag, no mine',
 };
 
-// "C4: 3 mines around": rows A, B, C… from the top, columns from 1.
+// "C4: 3 mines around": see cellName.
 function cellLabel(index: number, columns: number, view: MinefieldView, count: number): string {
-  const name = `${String.fromCharCode(65 + Math.floor(index / columns))}${(index % columns) + 1}`;
+  const name = cellNameAt(index, columns);
   if (view !== 'open') return `${name}: ${VIEW_LABEL[view]}`;
   return `${name}: ${count ? `${count} ${count === 1 ? 'mine' : 'mines'} around` : 'empty'}`;
 }
@@ -45,6 +49,7 @@ const templateFn = (state: BoardState) => html`__TEMPLATE_PLACEHOLDER__`;
 // A click digs (or flags, with the toggle on Flag); a right-click or a long press always flags.
 export class MinefieldBoardComponent extends UpdatableComponent<BoardState> {
   private _mode: MinefieldMode = 'dig';
+  private readonly _longPress = new LongPress();
 
   constructor(
     mountTarget: HTMLElement,
@@ -58,6 +63,11 @@ export class MinefieldBoardComponent extends UpdatableComponent<BoardState> {
     super.update({ ...config, mode: this._mode });
   }
 
+  // On narrow or portrait screens the styles lay the cells out differently: the arrow keys follow.
+  layout(): GridLayout | undefined {
+    return gridLayoutOf(this.element.querySelector('.minefield__grid'));
+  }
+
   override registerChildren(): Nutin.ComponentConfig[] {
     const { cells, columns, cursor, locked } = this.config;
     return this.createCatalogComponents({
@@ -67,6 +77,7 @@ export class MinefieldBoardComponent extends UpdatableComponent<BoardState> {
         label: cellLabel(index, columns, view, count),
         cursor: index === cursor,
         disabled: locked,
+        longPress: this._longPress,
         onDig: this._dig,
         onFlag: this._flag,
       })),

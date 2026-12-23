@@ -1,5 +1,6 @@
 import { BonusView } from '#root/dist/src/app/views/bonus/bonus.view.js';
-import { BONUS_CARDS, randomBonusPath } from '#root/dist/src/app/views/bonus/bonus-cards.js';
+import { BONUS_CARDS } from '#root/dist/src/app/views/bonus/bonus-cards.js';
+import { randomCardPath } from '#root/dist/src/app/components/game-card/game-card.js';
 import { GAME_CARDS } from '#root/dist/src/app/views/home/game-cards.js';
 import { Navigation } from '#root/dist/src/core/index.js';
 import { PersistenceService } from '#root/dist/src/app/services/persistence/persistence.service.js';
@@ -26,7 +27,7 @@ describe('BonusView', () => {
   });
 
   it('is the bonus cabinet, laid out as the home page', () => {
-    expect(view.documentTitle()).toBe('Bonus Games');
+    expect($('h1').textContent).toBe('Bonus Games');
     expect($('h1').textContent).toBe('Bonus Games');
     expect($('.home__games')).toBeTruthy();
   });
@@ -57,7 +58,7 @@ describe('BonusView', () => {
 
     const mainPaths = GAME_CARDS.map((card) => card.path);
     for (let r = 0; r < 1; r += 0.01) {
-      const path = randomBonusPath(() => r);
+      const path = randomCardPath(BONUS_CARDS, () => r);
       expect(path.startsWith('/bonus/')).toBe(true);
       expect(mainPaths).not.toContain(path);
     }

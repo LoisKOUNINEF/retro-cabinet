@@ -7,8 +7,6 @@ export const PLAYER_X = 12;
 export const AI_X = WIDTH - 16;
 export const BALL_SIZE = 4;
 
-export type Difficulty = 'easy' | 'medium' | 'hard';
-
 export interface Ball {
   x: number;
   y: number;

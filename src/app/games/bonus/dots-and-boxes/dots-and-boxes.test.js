@@ -1,4 +1,5 @@
-import { CHAIN_DELAY_MS, DotsAndBoxes, dotsAndBoxesGame } from '#root/dist/src/app/games/bonus/dots-and-boxes/dots-and-boxes.js';
+import { CHAIN_DELAY_MS, DotsAndBoxes } from '#root/dist/src/app/games/bonus/dots-and-boxes/dots-and-boxes.js';
+import { dotsAndBoxesGame } from '#root/dist/src/app/games/bonus/dots-and-boxes/dots-and-boxes.definition.js';
 import { AI_DELAY_MS } from '#root/dist/src/app/games/bonus/turns.js';
 
 const round = (overrides = {}) => new DotsAndBoxes({ size: 3, difficulty: 'medium', aiFirst: false, random: () => 0.5, ...overrides });
@@ -71,5 +72,23 @@ describe('Dots and Boxes round', () => {
     expect(game.status).toContain('You win 5-4!');
     expect(dotsAndBoxesGame.results.key({ size: '7', difficulty: 'hard' })).toBe('7-hard');
     expect(dotsAndBoxesGame.results.key({})).toBe('5-medium');
+  });
+
+  it('keeps the cursor in its column up and down, and back to the same line', () => {
+    const game = dotsAndBoxesGame.create({ size: '7', difficulty: 'easy', first: 'player' }, () => 0);
+    const last = game.board.gridSize - 1;
+    const press = (code, times = 1) => Array.from({ length: times }, () => { game.handleKey(code); return { ...game.cursor }; });
+    // The left edge, inside, and the right edge.
+    [0, 6, last].forEach((column) => {
+      game.cursor = { row: 7, column };
+      press('ArrowRight');
+      press('ArrowLeft');
+      if (column === last) press('ArrowRight');
+      const start = { ...game.cursor };
+      const down = press('ArrowDown', 5);
+      expect(down.every((cell) => Math.abs(cell.column - start.column) <= 1)).toBe(true);
+      press('ArrowUp', 5);
+      expect(game.cursor).toEqual(start);
+    });
   });
 });

@@ -5,5 +5,5 @@
   data-focus-key="card-${card.index}"
   data-event="click:_select"
   aria-label="${card.label}"
-  ${card.disabled ? 'disabled' : ''}
+  aria-disabled="${String(card.disabled)}"
 >${cardFace(card)}</button>

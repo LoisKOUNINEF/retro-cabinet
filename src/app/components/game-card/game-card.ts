@@ -1,4 +1,6 @@
-import { html, nutinIf } from '../../../core/index.js';
+import { html, nutinFor, nutinIf } from '../../../core/index.js';
+import { ICONS } from '../../games/icons.js';
+import { cryptoRandom, pick, type Random } from '../../games/random.js';
 import { pixelArt } from '../pixel-art.js';
 
 // A link to a game (path), or, without one, the "Random" action.
@@ -10,6 +12,15 @@ export interface GameCard {
   // Only the icon, no frame: e.g. the bonus games' cup above the home page's title.
   plain?: boolean;
 }
+
+// A card leading to a game.
+export type GameLink = GameCard & { path: string };
+
+// The last card of a list: not a game, it opens one of them at random.
+export const RANDOM_CARD: GameCard = { title: 'Random', icon: ICONS.random };
+
+// The path of one of the cards, at random.
+export const randomCardPath = (cards: readonly GameLink[], random: Random = cryptoRandom): string => pick(cards, random).path;
 
 const cardClass = (card: GameCard) => (card.plain ? 'game-card game-card--plain' : 'game-card');
 
@@ -24,3 +35,7 @@ const cardContent = (card: GameCard) => html`
 export const gameCard = (card: GameCard) => nutinIf(card.path !== undefined,
   () => html`<a class="${cardClass(card)}" href="${card.path}" data-event="click:_open:@attr:href">${cardContent(card)}</a>`,
 ).nutinElse(() => html`<button type="button" class="${cardClass(card)}" data-event="click:_random">${cardContent(card)}</button>`);
+
+// The home and bonus pages' list: a card per game, then Random.
+export const gameCardList = (cards: readonly GameLink[]) => html`
+  <ul class="home__games">${nutinFor([...cards, RANDOM_CARD], (card) => html`<li>${gameCard(card)}</li>`)}</ul>`;

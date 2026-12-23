@@ -1,4 +1,6 @@
-import { CodeBreaker, RULES, codeBreakerGame, palette, score } from '#root/dist/src/app/games/bonus/code-breaker/code-breaker.js';
+import { CodeBreaker } from '#root/dist/src/app/games/bonus/code-breaker/code-breaker.js';
+import { codeBreakerGame } from '#root/dist/src/app/games/bonus/code-breaker/code-breaker.definition.js';
+import { RULES, palette, score } from '#root/dist/src/app/games/bonus/code-breaker/rules.js';
 import { EMPTY } from '#root/dist/src/app/games/bonus/code-breaker/pegs.js';
 
 // Rolls in turn, then 0: picks (or Fisher–Yates swaps) driven from the list.

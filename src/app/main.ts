@@ -1,6 +1,6 @@
 import { AppPipeRegistry, AppRouter, datePipe, initI18n } from '../core/index.js';
 import { appRoutes } from './routes.js';
-import { watchForTouch } from './components/touch-controls/stick.js';
+import { watchForTouch } from './components/touch-device.js';
 import { checkScoreReward } from './services/reward/reward.js';
 
 document.addEventListener('DOMContentLoaded', async () => {

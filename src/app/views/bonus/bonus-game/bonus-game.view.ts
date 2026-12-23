@@ -5,13 +5,19 @@ import { discoverBonus } from '../../../components/reward-notices/reward-notices
 import { PlayControlsComponent, type PlayState } from '../../../components/play-controls/play-controls.component.js';
 import { PlayToggleComponent } from '../../../components/play-toggle/play-toggle.component.js';
 import { ScoreTableComponent, type ScoreTableConfig } from '../../../components/score-table/score-table.component.js';
+import { StatusStripComponent, type StatusStripConfig } from '../../../components/status-strip/status-strip.component.js';
 import { StatsComponent, type StatsConfig } from '../../../components/stats/stats.component.js';
-import { isTouchDevice } from '../../../components/touch-controls/stick.js';
-import { SAVE_VERSION, cryptoRandom, pick, type Random, type Settings } from '../../../games/game.js';
+import { isTouchDevice } from '../../../components/touch-device.js';
+import { ARROW_CODES } from '../../../games/controls.js';
+import type { Settings } from '../../../games/options.js';
+import { cryptoRandom, pick, type Random } from '../../../games/random.js';
 import { BONUS_GAMES, BONUS_PATH, bonusGamePath, bonusGameTitle } from '../../../games/bonus/registry.js';
 import type { BoardComponent, BonusGame, BonusGameDefinition } from '../../../games/bonus/bonus-game.js';
-import { PersistenceService, validSettings } from '../../../services/persistence/persistence.service.js';
-import { isControlKey } from '../../keyboard.js';
+import { PersistenceService } from '../../../services/persistence/persistence.service.js';
+import { isPageKey, releaseMouseFocus } from '../../keyboard.js';
+import { newScoreText, pausedText, readyText, toggleLabel } from '../../play-texts.js';
+import { SavedGameSlot } from '../../saved-game.js';
+import { TickTimer } from './tick-timer.js';
 import { HudDrawer } from '../../game/hud-drawer.js';
 import type { DropdownElement } from 'a11y-elements/overlays/dropdown/element';
 
@@ -27,21 +33,21 @@ const templateFn = (id: string, title: string, realtime: boolean, hasStats: bool
 // On phones, the panel goes into the HUD drawer (⚙), as in the GameView.
 export class BonusGameView extends View {
   private readonly _storage = PersistenceService.getInstance();
-  private _settings: Settings = {};
+  private _settings: Settings;
+  private readonly _saved: SavedGameSlot<BonusGame>;
   private _game: BonusGame;
   // Phones: the panel goes into a drawer; the header has play/pause (realtime games) or New.
   private readonly _hud = new HudDrawer();
   private _playToggle: PlayToggleComponent | null = null;
   private _board: BoardComponent<object> | null = null;
   private _play: PlayControlsComponent | null = null;
+  private _strip: StatusStripComponent | null = null;
   private _stats: StatsComponent | null = null;
   private _tally: StatsComponent | null = null;
   private _scores: ScoreTableComponent | null = null;
   private _options: GameOptionsComponent | null = null;
   private _menu: DropdownElement | null = null;
-  private _timer: ReturnType<typeof setTimeout> | null = null;
-  // When the pending wait was set (Date.now()).
-  private _timerSetAt = 0;
+  private readonly _timer = new TickTimer(() => this._onWaited());
   // The ticks only run while the page is shown (between onEnter and onExit).
   private _shown = false;
   // Realtime games: the clock runs, and the round has been started (so it's paused, not new).
@@ -50,27 +56,19 @@ export class BonusGameView extends View {
   // The round's result has been recorded; `_rank` is where its score placed, if it did.
   private _recorded = false;
   private _rank: number | null = null;
-  // Turn-based games: the round waited for the player after the last move or tick. A tick that
-  // makes it wait again (the opponent answered) saves it; one that changes nothing (a clock) doesn't.
-  private _awaited = false;
 
   constructor(private readonly _definition: BonusGameDefinition, private readonly _random: Random = cryptoRandom) {
     super({ viewName: _definition.id });
-    this._game = this.openRound();
-    this._awaited = this.awaitsPlayer;
+    this._saved = new SavedGameSlot(this.storageId, _definition, (settings) => _definition.create(settings, _random));
+    const { game, settings, isResumed } = this._saved.open();
+    this._game = game;
+    this._settings = settings;
+    // A realtime round comes back paused.
+    this._started = isResumed;
   }
 
   private get storageId(): string {
     return this._definition.storageId ?? this._definition.id;
-  }
-
-  private get saveVersion(): number {
-    return this._definition.saveVersion ?? SAVE_VERSION;
-  }
-
-  // A turn-based round in progress with nothing pending: a state to save.
-  private get awaitsPlayer(): boolean {
-    return !this.isRealtime && !this._game.isOver && this._game.awaitsPlayer === true;
   }
 
   private get isRealtime(): boolean {
@@ -107,6 +105,10 @@ export class BonusGameView extends View {
         newGame: () => this.newRound(),
       }, { rules: this._game.rules, keyHints: this._game.keyHints, clickHints: this.clickHints }),
     }, {
+      selector: 'status-strip',
+      keep: 'status-strip',
+      factory: (el) => this._strip = new StatusStripComponent(el, this.stripConfig()),
+    }, {
       selector: 'play-toggle',
       keep: 'play-toggle',
       factory: (el) => this._playToggle = new PlayToggleComponent(el, { running: this._running }, () => this.togglePlay()),
@@ -130,6 +132,8 @@ export class BonusGameView extends View {
   }
 
   override onEnter(): void {
+    // Never reached while prerendering (game.view.scss).
+    this.element.classList.add('game-view--live');
     discoverBonus();
     this._shown = true;
     document.addEventListener('keydown', this._onKeydown);
@@ -138,28 +142,31 @@ export class BonusGameView extends View {
       document.addEventListener('visibilitychange', this._onBlur);
       window.addEventListener('blur', this._onBlur);
       window.addEventListener('pagehide', this._onBlur);
+    } else {
+      window.addEventListener('pagehide', this._onWaited);
     }
+    // Left during the move that ended the round: its result is still to record.
+    this.record();
     this.schedule();
+    this.update();
   }
 
   override onExit(): void {
-    this._shown = false;
     this.pause();
+    if (!this.isRealtime) this._onWaited();
+    this._shown = false;
     // A turn-based game's wait (the AI thinking) resumes on the next visit.
-    this.cancelTick();
+    this._timer.stop();
     document.removeEventListener('keydown', this._onKeydown);
     this._hud.unlisten();
     document.removeEventListener('visibilitychange', this._onBlur);
     window.removeEventListener('blur', this._onBlur);
     window.removeEventListener('pagehide', this._onBlur);
-  }
-
-  override documentTitle(): string {
-    return bonusGameTitle(this._definition.id);
+    window.removeEventListener('pagehide', this._onWaited);
   }
 
   protected override generateTemplate(): Nutin.Template {
-    return templateFn(this._definition.id, this.documentTitle(), this.isRealtime, Boolean(this._game.stats), this._definition.results.kind);
+    return templateFn(this._definition.id, bonusGameTitle(this._definition.id), this.isRealtime, Boolean(this._game.stats), this._definition.results.kind);
   }
 
   protected override onBeforeRender(): void {
@@ -170,11 +177,13 @@ export class BonusGameView extends View {
     this._hud.afterRender(this.element);
     // A new render has a new button: the menu follows it.
     this.gamesMenu().anchorElement = this.element.querySelector<HTMLElement>('#game-menu-button');
+    this.element.addEventListener('click', releaseMouseFocus);
+    this.eventListeners.push([this.element, 'click', releaseMouseFocus as EventListener]);
     this.update();
   }
 
   protected override onBeforeDestroy(): void {
-    this.cancelTick();
+    this._timer.stop();
     // Overlays live in <body>: nothing removes them with the view.
     this._hud.destroy();
     this._menu?.remove();
@@ -182,8 +191,14 @@ export class BonusGameView extends View {
   }
 
   private readonly _onKeydown = (event: KeyboardEvent): void => {
-    if (isControlKey(event)) return;
+    if (this._hud.isOpen || isPageKey(event, this._game.isOver)) return;
     const { code } = event;
+    // Held, only the arrows go on: another key would play again, or skip the result it led to.
+    if (event.repeat && !ARROW_CODES.includes(code)) {
+      // A held Space would scroll the page.
+      if (code === 'Space') event.preventDefault();
+      return;
+    }
     // Realtime games: Space starts and pauses, as in the cabinet's games.
     if (this.isRealtime && code === 'Space') {
       event.preventDefault();
@@ -194,16 +209,16 @@ export class BonusGameView extends View {
       event.preventDefault();
       return this.isRealtime ? this.togglePlay() : this.newRound();
     }
-    if (!this.isActive || !this._game.handleKey(code)) return;
-    event.preventDefault();
-    this.afterAction(true);
+    if (this.isActive && this.takeInput(() => this._game.handleKey(code, this._board?.layout?.()))) event.preventDefault();
   };
 
   // Passed to the board once: unchanged, so its cells stay equal and are kept.
   private readonly _onSelect = (index: number, action?: string): void => {
     if (!this.isActive) return;
-    this._game.select(index, action);
-    this.afterAction(true);
+    this.takeInput(() => {
+      this._game.select(index, action);
+      return true;
+    });
   };
 
   // Window blur, hidden tab or closed page: a realtime game pauses.
@@ -220,59 +235,19 @@ export class BonusGameView extends View {
     this._hud.open();
   }
 
-  // The saved round if there is a usable one, else a new round with the remembered options.
-  private openRound(): BonusGame {
-    const { options } = this._definition;
-    const id = this.storageId;
-    const save = this._storage.savedGame(id, this.saveVersion);
-    if (save) {
-      try {
-        // Settings no longer valid (an option or choice removed): the state may not fit either.
-        // An option added since the save takes its default.
-        const settings = validSettings(save.settings, options);
-        const outdated = options.some(({ key }) => key in save.settings && settings[key] !== save.settings[key]);
-        if (outdated) throw new Error(`${id}'s saved options are outdated.`);
-        const game = this._definition.create(settings, this._random);
-        if (!game.restore) throw new Error(`${id} can't restore a save.`);
-        game.restore(save.state);
-        this._settings = settings;
-        // A realtime round comes back paused.
-        this._started = true;
-        return game;
-      } catch {
-        // Corrupt or outdated save: start over.
-        this._storage.deleteSave(id);
-      }
-    }
-    this._settings = this._storage.settings(id, options);
-    return this._definition.create(this._settings, this._random);
-  }
-
-  // A round in progress (not over), for games that can be saved.
-  private save(): void {
-    if (this._game.isOver || !this._game.snapshot) return;
-    this._storage.saveGame(this.storageId, {
-      version: this.saveVersion,
-      settings: this._settings,
-      state: this._game.snapshot(),
-      savedAt: new Date().toISOString(),
-    });
-  }
-
   // Drops the saved round: the new one is saved after the player's first move.
   private newRound(): void {
-    this.cancelTick();
-    this._storage.deleteSave(this.storageId);
+    this._timer.stop();
+    this._saved.drop();
     const hints = this.infoKey;
     this._game = this._definition.create(this._settings, this._random);
     this._running = false;
     this._started = false;
     this._recorded = false;
     this._rank = null;
-    this._awaited = this.awaitsPlayer;
     // Other options may mean other rules or keys: the Play controls are rebuilt with them.
     if (this.infoKey !== hints) this.render();
-    this.afterAction();
+    this.afterAction(false);
   }
 
   private get infoKey(): string {
@@ -296,50 +271,53 @@ export class BonusGameView extends View {
   // Every pause saves a realtime round in progress, as in the cabinet's games.
   private pause(): void {
     if (!this._running) return;
+    this.catchUp();
     this._running = false;
-    this.cancelTick();
-    this.save();
+    this.record();
+    this._saved.save(this._game, this._settings);
     this.update();
   }
 
-  // After the player (fromInput) or a tick changed the game: results, save, next tick, children.
-  private afterAction(fromInput = false): void {
+  // Hands the player's input to the game, once it knows the time gone by: true when it was used.
+  // A round that ended in the meantime takes no more input, and shows its result.
+  private takeInput(input: () => boolean): boolean {
+    const wasOver = this._game.isOver;
+    const ticked = this.catchUp();
+    const used = (this._game.isOver && !wasOver) || input();
+    this.afterAction(ticked || used);
+    return used;
+  }
+
+  // After the player or a tick: results, save (if the game changed), next tick, children.
+  // Turn-based games are saved here, whatever they wait for; realtime ones on each pause.
+  private afterAction(changed = true): void {
     if (this._game.isOver) this._running = false;
     this.record();
-    this.saveIfAwaited(fromInput);
+    if (changed && !this.isRealtime) this._saved.save(this._game, this._settings);
     this.schedule();
     this.update();
   }
 
-  // Turn-based games: saved after each move of the player's that leaves the round waiting for
-  // them, else once it waits for them again (the opponent answered, the cards turned back).
-  private saveIfAwaited(fromInput: boolean): void {
-    const awaited = this.awaitsPlayer;
-    if (awaited && (fromInput || !this._awaited)) this.save();
-    this._awaited = awaited;
-  }
-
   // Waits for whatever the game asks to wait for (the AI thinking...), replacing any earlier wait.
-  // The time already spent on a replaced wait is ticked first: a running clock loses none of it.
   private schedule(): void {
-    if (this._timer !== null) {
-      const waited = Date.now() - this._timerSetAt;
-      this.cancelTick();
-      if (waited > 0) this._game.tick(waited);
-    }
+    this._timer.stop();
     const delay = this._game.nextTickIn();
-    if (!this._shown || !this.isActive || delay === null) return;
-    this._timerSetAt = Date.now();
-    this._timer = setTimeout(() => {
-      this._timer = null;
-      this._game.tick(delay);
-      this.afterAction();
-    }, delay);
+    if (this._shown && this.isActive && delay !== null) this._timer.start(delay);
   }
 
-  private cancelTick(): void {
-    if (this._timer !== null) clearTimeout(this._timer);
-    this._timer = null;
+  // The wait is over, or cut short as the page is left: a clock is saved with its last part of
+  // a second. The page may come back (pagehide), so what's left of the wait goes on.
+  private readonly _onWaited = (): void => {
+    if (this.catchUp()) this.afterAction();
+  };
+
+  // Ends the pending wait, ticking the time it really took: a running clock loses none of it.
+  // False when nothing was pending.
+  private catchUp(): boolean {
+    const waited = this._timer.stop();
+    if (waited === null) return false;
+    this._game.tick(waited);
+    return true;
   }
 
   // Records the round once, when it ends: its tally (and best), or its score.
@@ -347,7 +325,7 @@ export class BonusGameView extends View {
     if (!this._game.isOver || this._recorded) return;
     this._recorded = true;
     // A finished round: nothing to come back to.
-    this._storage.deleteSave(this.storageId);
+    this._saved.drop();
     const { results } = this._definition;
     if (results.kind === 'scores') {
       const { score = 0, level = 1 } = this._game;
@@ -373,11 +351,7 @@ export class BonusGameView extends View {
       home: [{ label: 'All bonus games', path: BONUS_PATH }],
       games: BONUS_GAMES.map(({ id, title }) => ({ label: title, path: bonusGamePath(id) })),
       currentPath: bonusGamePath(this._definition.id),
-      randomPath: () => {
-        const others = BONUS_GAMES.filter(({ id }) => id !== this._definition.id);
-        // While there is a single bonus game, Random has nowhere else to go but the hub.
-        return others.length ? bonusGamePath(pick(others, cryptoRandom).id) : BONUS_PATH;
-      },
+      randomPath: () => bonusGamePath(pick(BONUS_GAMES.filter(({ id }) => id !== this._definition.id), cryptoRandom).id),
       // The menu covers the board: a realtime game pauses first.
       onOpen: () => this.pause(),
     });
@@ -386,6 +360,7 @@ export class BonusGameView extends View {
   private update(): void {
     this._board?.update(this._definition.board.config(this._game, this.isActive));
     this._play?.update(this.playState());
+    this._strip?.update(this.stripConfig());
     this._playToggle?.update({ running: this._running });
     this._stats?.update({ items: this._game.stats?.() ?? [] });
     this._tally?.update(this.tallyConfig());
@@ -394,10 +369,10 @@ export class BonusGameView extends View {
   }
 
   private playState(): PlayState {
-    if (!this.isRealtime) return { label: 'New round', status: this._game.status, over: false, canStartOver: false, running: false };
+    if (!this.isRealtime) return { label: 'New round', status: this.turnBasedStatus(), over: false, canStartOver: false, running: false };
     const over = this._game.isOver;
     return {
-      label: over ? '↻ Play again' : this._running ? '⏸ Pause' : this._started ? '▶ Resume' : '▶ Start',
+      label: toggleLabel({ isOver: over, isRunning: this._running, isStarted: this._started }),
       status: this.realtimeStatus(),
       over,
       // Only when there is a round to drop: Play again already covers a finished one.
@@ -406,12 +381,27 @@ export class BonusGameView extends View {
     };
   }
 
+  // A score only where the results are scores; the other boards show theirs, or have none.
+  private stripConfig(): StatusStripConfig {
+    const { status, over } = this.playState();
+    return { status, over, score: this._definition.results.kind === 'scores' ? this._game.score ?? 0 : null };
+  }
+
+  private get gameStatus(): string {
+    const { status } = this._game;
+    if (typeof status === 'string') return status;
+    return isTouchDevice() ? status.touch : status.mouse;
+  }
+
+  private turnBasedStatus(): string {
+    if (!this._game.isOver) return this.gameStatus;
+    return `${this.gameStatus} ${isTouchDevice() ? 'Tap New to play again.' : 'Press Enter or New round to play again.'}`;
+  }
+
   private realtimeStatus(): string {
-    const action = isTouchDevice() ? 'tap ▶' : 'press Space';
-    if (this._game.isOver) return `${this._game.status}${this._rank === null ? '' : ' New high score!'}`;
-    if (this._running) return this._game.status;
-    if (this._started) return `Paused - ${action} to resume`;
-    return isTouchDevice() ? 'Tap ▶ to start' : 'Press Space to start';
+    if (this._game.isOver) return [this.gameStatus, newScoreText(this._rank)].filter(Boolean).join(' ');
+    if (this._running) return this.gameStatus;
+    return this._started ? pausedText() : readyText('start');
   }
 
   // The results under the current key, and the best round if kept.

@@ -1,6 +1,7 @@
-import { WARI_OPTIONS, choosePit } from '#root/dist/src/app/games/bonus/wari/ai.js';
+import { choosePit } from '#root/dist/src/app/games/bonus/wari/ai.js';
+import { WARI_OPTIONS } from '#root/dist/src/app/games/bonus/wari/wari.definition.js';
 import { initialState, legalMoves } from '#root/dist/src/app/games/bonus/wari/rules.js';
-import { defaultSettings } from '#root/dist/src/app/games/game.js';
+import { defaultSettings } from '#root/dist/src/app/games/options.js';
 
 // The AI's turn in a position: its pits 6–11 and the player's 0–5, given as { pit: seeds }.
 const position = (seeds, stores = { player: 0, ai: 0 }) => ({

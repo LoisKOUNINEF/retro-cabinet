@@ -49,8 +49,8 @@ describe('MatchingPairsBoardComponent', () => {
     expect(card(0).getAttribute('aria-label')).toBe(`Card 1: ${FACES[0].name}, found`);
     expect(card(2).getAttribute('aria-label')).toBe(`Card 3: ${FACES[1].name}`);
     expect(card(2).querySelector('.matching-pairs-board__face')).toBeTruthy();
-    expect(card(2).disabled).toBe(true);
-    expect(card(3).disabled).toBe(false);
+    expect(card(2).getAttribute('aria-disabled')).toBe('true');
+    expect(card(3).getAttribute('aria-disabled')).toBe('false');
   });
 
   it('plays the turn animation on the deal, then only on the cards that just turned', () => {
@@ -85,7 +85,7 @@ describe('MatchingPairsBoardComponent', () => {
 
   it('disables every card once the round is over, marking the missed ones', () => {
     board.update(config({ cards: cards(Array(12).fill('revealed')), locked: true }));
-    expect($$('.matching-pairs-board__card').every((button) => button.disabled)).toBeTruthy();
+    expect($$('.matching-pairs-board__card').every((button) => button.getAttribute('aria-disabled') === 'true')).toBeTruthy();
     expect(card(4).getAttribute('aria-label')).toContain(', missed');
   });
 });
