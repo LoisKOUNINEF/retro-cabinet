@@ -1,5 +1,7 @@
 import { html } from '../../../core/index.js';
 import type { CellState } from '../../games/bonus/minefield/minefield.js';
+import type { GridLayout } from '../../games/bonus/grid.js';
+import { gridLayoutOf } from '../grid-layout.js';
 import { UpdatableComponent } from '../updatable-component.js';
 import { LongPress } from './long-press.js';
 import { MinefieldCellComponent, type MinefieldCell } from './minefield-cell/minefield-cell.component.js';
@@ -58,6 +60,11 @@ export class MinefieldBoardComponent extends UpdatableComponent<BoardState> {
 
   override update(config: BoardState): void {
     super.update({ ...config, mode: this._mode });
+  }
+
+  // On narrow or portrait screens the styles lay the cells out differently: the arrow keys follow.
+  layout(): GridLayout | undefined {
+    return gridLayoutOf(this.element.querySelector('.minefield__grid'));
   }
 
   override registerChildren(): Nutin.ComponentConfig[] {

@@ -34,11 +34,11 @@ $rows: 6;
   background: transparent;
   cursor: pointer;
 
-  &:disabled {
+  &[aria-disabled="true"] {
     cursor: default;
   }
 
-  &:not(:disabled):hover,
+  &:not([aria-disabled="true"]):hover,
   &--cursor {
     background: color-mix(in srgb, var(--secondary) 25%, transparent);
   }

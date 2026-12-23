@@ -113,4 +113,14 @@ describe('Minefield', () => {
     expect(results.key({ size: 'hard' })).toBe('hard');
     expect(results.draws).toBe(false);
   });
+
+  it('moves as the board is laid out: turned, its rows are columns', () => {
+    // Shown as 2 columns of 3: 0 3 / 1 4 / 2 5.
+    const game = new Minefield({ rows: 2, columns: 3, mines: 1, random: () => 0 });
+    const layout = { columns: 2, byColumn: true };
+    game.cursor = 0;
+    const moves = ['ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowDown', 'ArrowDown', 'ArrowUp']
+      .map((code) => { game.handleKey(code, layout); return game.cursor; });
+    expect(moves).toEqual([3, 3, 4, 1, 2, 2, 1]);
+  });
 });

@@ -7,5 +7,5 @@ ${nutinIf(cell.kind === 'dot', html`<span class="dots-boxes__dot"></span>`).nuti
     data-focus-key="line-${cell.line}"
     data-event="click:_select"
     aria-label="${cell.label}"
-    ${cell.disabled ? 'disabled' : ''}
+    aria-disabled="${String(cell.disabled)}"
   ></button>`))}

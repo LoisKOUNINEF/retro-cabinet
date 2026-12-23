@@ -41,7 +41,7 @@ describe('BonusGameView (Alien Smash)', () => {
 
   it('waits for Start, with the holes disabled, a Stats section and a score table', () => {
     open();
-    expect(view.documentTitle()).toBe('Alien Smash');
+    expect($('h1').textContent).toBe('Alien Smash');
     expect(status()).toBe('Press Space to start');
     expect(toggle().textContent).toBe('▶ Start');
     expect($$('.alien-smash-board__hole').every((hole) => hole.disabled)).toBeTruthy();
@@ -243,5 +243,10 @@ describe('BonusGameView (Alien Smash)', () => {
     advanceTimersByTime(TICK_MS);
     Date.now = now;
     expect(stat('time')).toBe('14');
+  });
+
+  it('shows the score in the strip under the header', () => {
+    open();
+    expect($('.status-strip__score').textContent).toBe('Score 0');
   });
 });

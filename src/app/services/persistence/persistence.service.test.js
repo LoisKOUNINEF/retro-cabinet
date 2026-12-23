@@ -102,7 +102,8 @@ describe('PersistenceService', () => {
 
     expect(() => storage.saveGame('falling-blocks', save())).not.toThrow();
     expect(() => storage.deleteSave('falling-blocks')).not.toThrow();
-    expect(storage.addScore('falling-blocks', entry(100))).toBe(0);
+    // Not kept: no rank to announce, no line to highlight.
+    expect(storage.addScore('falling-blocks', entry(100))).toBe(null);
     expect(storage.savedGame('falling-blocks')).toBe(null);
     expect(storage.settings('falling-blocks', OPTIONS)).toEqual({ level: '1', time: 'off' });
 

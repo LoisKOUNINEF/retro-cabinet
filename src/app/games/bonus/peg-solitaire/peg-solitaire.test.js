@@ -24,7 +24,6 @@ describe('PegSolitaire', () => {
     expect(game.cursor).toBe(CENTRE);
     expect(game.isOver).toBe(false);
     expect(game.outcome).toBe(null);
-    expect(game.awaitsPlayer).toBe(true);
     expect(game.nextTickIn()).toBe(null);
     expect(game.status).toBe('Pick a peg to jump.');
   });
@@ -111,7 +110,7 @@ describe('PegSolitaire', () => {
     jump(game, 2, 4);
     expect(game.isOver).toBe(true);
     expect(game.outcome).toBe('wins');
-    expect(game.status).toBe('One peg left: you win! Press Enter or New round to play again.');
+    expect(game.status).toBe('One peg left: you win!');
   });
 
   it('outcome: with the centre rule, one peg wins only in the centre', () => {
@@ -120,7 +119,7 @@ describe('PegSolitaire', () => {
     only(game, [2, 3]);
     jump(game, 2, 4);
     expect(game.outcome).toBe('losses');
-    expect(game.status).toBe('One peg left, but not in the centre. Press Enter or New round to play again.');
+    expect(game.status).toBe('One peg left, but not in the centre.');
 
     const centred = create({ centre: true });
     only(centred, [22, 23]);
@@ -134,7 +133,7 @@ describe('PegSolitaire', () => {
     only(game, [2, 4, 22, 23]);
     jump(game, 22, CENTRE);
     expect(game.outcome).toBe('losses');
-    expect(game.status).toBe('No jump left: 3 pegs remain. Press Enter or New round to play again.');
+    expect(game.status).toBe('No jump left: 3 pegs remain.');
     // Nothing more to pick.
     game.select(2);
     expect(game.selected).toBe(null);

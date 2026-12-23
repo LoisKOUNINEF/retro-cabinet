@@ -245,15 +245,14 @@ export class MazeChase implements GridGame {
     this.agePrize(dt);
 
     const runnerBefore = this.runner.position;
-    const ghostsBefore = this.ghosts.map((ghost) => ghost.position);
     this.moveRunner();
     this.ageWanted(dt);
-    this.ghosts.forEach((ghost) => this.moveGhost(ghost));
+    const steps = this.ghosts.map((ghost) => this.moveGhost(ghost));
 
-    // Same tile, or the runner and a ghost swapped tiles this tick.
+    // On a tile the ghost stepped on (a rushing one may take two steps), or the two swapped tiles.
     for (const [i, ghost] of this.ghosts.entries()) {
-      const crossed = samePoint(ghost.position, runnerBefore) && samePoint(ghostsBefore[i]!, this.runner.position);
-      const met = samePoint(ghost.position, this.runner.position) || crossed;
+      const met = samePoint(ghost.position, this.runner.position) || steps[i]!.some(({ from, to }) =>
+        samePoint(to, this.runner.position) || (samePoint(to, runnerBefore) && samePoint(from, this.runner.position)));
       // Caught, the runner is back at the start: a ghost standing there doesn't catch it again.
       if (met && this.collide(ghost)) break;
     }
@@ -480,17 +479,22 @@ export class MazeChase implements GridGame {
     return rush ? this.speeds.rush[rush - 1]! : this.speeds.ghost;
   }
 
-  private moveGhost(ghost: Ghost): void {
-    if (ghost.state === 'house') return;
+  // Returns the steps it took: none, one or two.
+  private moveGhost(ghost: Ghost): { from: Point; to: Point }[] {
+    const steps: { from: Point; to: Point }[] = [];
+    if (ghost.state === 'house') return steps;
     ghost.budget = (ghost.budget ?? 0) + this.ghostSpeed(ghost);
     while (ghost.budget >= 100) {
       ghost.budget -= 100;
       ghost.direction = chooseDirection(this.maze, ghost, this.ghostTarget(ghost), this.random);
-      ghost.position = stepFrom(this.maze, ghost.position, ghost.direction);
+      const from = ghost.position;
+      ghost.position = stepFrom(this.maze, from, ghost.direction);
+      steps.push({ from, to: ghost.position });
 
       const exit = this.maze.ghostStarts.chaser;
       if (ghost.state === 'eyes' && samePoint(ghost.position, exit)) ghost.state = 'active';
     }
+    return steps;
   }
 
   private ghostTarget(ghost: Ghost): Point | null {

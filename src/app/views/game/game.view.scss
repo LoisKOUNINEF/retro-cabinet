@@ -30,16 +30,24 @@
     --header-height: 3rem;
     // Room kept under the stage for the touch controls (none without them).
     --controls-height: 0px;
+    // The status and score under the header (status-strip.component.scss): one line.
+    --strip-height: 1.75rem;
+    --strip-lines: 1;
     height: 100dvh;
     min-height: 0;
     overflow: hidden;
+
+    // It's in the HUD drawer. Prerendered pages have it here until the script moves it.
+    .game__layout > .game__panel {
+      display: none;
+    }
 
     // Phones: the whole height left by the header and the touch controls, Next on top.
     .game__stage {
       flex: none;
       flex-direction: column;
       gap: var(--gap);
-      height: calc(100dvh - var(--header-height) - var(--gap) - var(--controls-height));
+      height: calc(100dvh - var(--header-height) - var(--strip-height) - var(--gap) - var(--controls-height));
     }
   }
 
@@ -194,6 +202,16 @@
   }
 }
 
+// A prerendered page holds a new game, not the player's: until the script puts theirs there
+// (onEnter, bonus games too), only the header and the empty stage show.
+section:not(.game-view--live) > .game--hud-drawer {
+  .status-strip,
+  .game__stage > *,
+  .game__panel {
+    visibility: hidden;
+  }
+}
+
 // The board's own room. On phones it's what's left under Next: a size container, so the
 // board and canvas fit it through --stage-* (resolved where they use them).
 .game__screen {
@@ -339,7 +357,7 @@
   min-height: 2.6rem;
 
   &--over {
-    color: var(--error);
+    color: var(--error-text);
     font-weight: bold;
   }
 }

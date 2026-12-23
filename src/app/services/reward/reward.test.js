@@ -64,4 +64,18 @@ describe('reward', () => {
     expect(unlockExplorer()).toBe(false);
     expect(PersistenceService.getInstance().reward().achievement).toBe('enthusiast');
   });
+
+  it('grants it once, until the page is reloaded, when it can\'t be stored', () => {
+    const setItem = spyOn(window.Storage.prototype, 'setItem').andCallFake(() => { throw new Error('QuotaExceededError'); });
+    try {
+      expect(unlockExplorer()).toBe(true);
+      expect(hasReward()).toBe(true);
+      expect(unlockExplorer()).toBe(false);
+    } finally {
+      setItem.restore();
+      // The service remembers it: a new one for the next tests, as after a reload.
+      PersistenceService.getInstance().dispose();
+    }
+    expect(hasReward()).toBe(false);
+  });
 });

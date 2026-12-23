@@ -105,6 +105,7 @@ export class NavalBattleBoardComponent extends UpdatableComponent<NavalBattleBoa
         preview: previewCells.has(cell) ? (preview!.fits ? 'fits' : 'blocked') : null,
         last: lastShot?.cell === cell && lastShot.side !== side,
         cursor: active && cell === cursor,
+        active,
         disabled: !active || locked || (!own && shot !== null),
         label: this.label(cell, side, part?.ship, shot, sunk),
         action: own ? 'place' : 'fire',

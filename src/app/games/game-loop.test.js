@@ -176,4 +176,19 @@ describe('GameLoop', () => {
     loop.syncSpeed();
     expect(loop.isRunning).toBe(false);
   });
+
+  it('never catches up more than a moment after a freeze', () => {
+    const game = fakeGame();
+    const steps = [];
+    game.tick = (dt) => steps.push(dt);
+    const loop = new GameLoop(game, () => {});
+    loop.start();
+    advanceTimersByTime(100);
+    const now = spyOn(Date, 'now').andReturn(Date.now() + 60_000);
+    advanceTimersByTime(100);
+    now.restore();
+    loop.pause();
+    expect(steps[0]).toBe(100);
+    expect(steps[1]).toBe(150);
+  });
 });

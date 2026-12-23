@@ -207,4 +207,35 @@ describe('PlayControlsComponent', () => {
     controls.update(state({ label: '▶ Resume', canStartOver: true }));
     expect(document.activeElement).toBe($('.game__rules'));
   });
+
+  // A replaced live region may not be announced, and a click on a replaced button is lost.
+  it('keeps the same status line and buttons when the state changes', () => {
+    controls = new PlayControlsComponent(host, state({ canStartOver: true }), handlers);
+    controls.render();
+    const elements = () => ['.game__status', '.game__toggle', '.game__new'].map((selector) => $(selector));
+    const before = elements();
+
+    controls.update(state({ label: '⏸ Pause', status: 'Playing', canStartOver: true, running: true }));
+    controls.update(state({ label: '↻ Play again', status: 'Game over', over: true }));
+
+    elements().forEach((element, i) => expect(element).toBe(before[i]));
+    expect($('.game__status').textContent).toBe('Game over');
+  });
+
+  it('leaves the status text alone when only the buttons change', () => {
+    controls = new PlayControlsComponent(host, state(), handlers);
+    controls.render();
+    const text = $('.game__status').firstChild;
+    controls.update(state({ label: '▶ Resume', canStartOver: true }));
+    expect($('.game__status').firstChild).toBe(text);
+  });
+
+  it('says that Rules and Controls are closed until their popover has loaded', () => {
+    controls = new PlayControlsComponent(host, state(), handlers, { rules: ['Goal'], clickHints: ['Click'] });
+    // As in a browser before the element is defined; another test may have loaded it already.
+    $$('a11y-popover').forEach((popover) => Object.defineProperty(popover, 'open', { value: undefined }));
+    controls.render();
+    expect($('.game__rules').getAttribute('aria-expanded')).toBe('false');
+    expect($('.game__controls').getAttribute('aria-expanded')).toBe('false');
+  });
 });

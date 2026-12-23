@@ -1,5 +1,5 @@
 import {
-  applyFields, cryptoRandom, ARROW_DIRECTIONS, directionName, isOn, levelFrom, levelOption, livesFrom, livesOption, onOff, overlaps, pick, pickFields, UP,
+  clamp, applyFields, cryptoRandom, ARROW_DIRECTIONS, directionName, isOn, levelFrom, levelOption, livesFrom, livesOption, onOff, overlaps, pick, pickFields, UP,
   type CanvasGame, type GameDefinition, type Point, type Random, type Rect, type Snapshot,
   ARROW_CODES,
   type KeyHint, type MouseButton, type MouseWheel,
@@ -215,8 +215,8 @@ export class FrogCrossing implements CanvasGame {
 
     const { x, row } = this.frog;
     this.frog = {
-      x: Math.min(Math.max(x + direction.x * TILE, 0), WIDTH - TILE),
-      row: Math.min(Math.max(row + direction.y, HOME_ROW), START_ROW),
+      x: clamp(x + direction.x * TILE, 0, WIDTH - TILE),
+      row: clamp(row + direction.y, HOME_ROW, START_ROW),
       facing: directionName(direction),
     };
     this.hop = { fromX: x, fromRow: row, ms: 0 };
@@ -298,12 +298,12 @@ export class FrogCrossing implements CanvasGame {
     return (this.bayCrocodile?.ms ?? 0) >= BAY_CROCODILE_PEEK_MS;
   }
 
-  // Each snake's head and tail.
+  // Each snake's head and tail; the log snake's twice while its log crosses an edge, once on each part.
   get snakeRects(): { head: Rect; tail: Rect }[] {
     const snakes: { x: number; y: number; direction: 1 | -1 }[] = [];
     if (this.snake) snakes.push({ ...this.snake, y: MEDIAN_ROW * TILE });
-    const log = this.logSnakeLog;
-    if (this.logSnake && log) snakes.push({ x: log.x + this.logSnake.along, y: log.y, direction: this.logSnake.direction });
+    const { logSnake } = this;
+    if (logSnake) this.logSnakeLogs.forEach((log) => snakes.push({ x: log.x + logSnake.along, y: log.y, direction: logSnake.direction }));
     return snakes.map(({ x, y, direction }) => {
       const front = { x: direction === 1 ? x + TILE : x, y, width: TILE, height: TILE };
       return { head: front, tail: { ...front, x: direction === 1 ? x : x + TILE } };
@@ -335,9 +335,9 @@ export class FrogCrossing implements CanvasGame {
     });
   }
 
-  // The log the log snake crawls on (its first rect when it straddles an edge).
-  private get logSnakeLog(): Rect | null {
-    return this.laneRects(LADY_LANE).find(({ index }) => index === this.logSnake?.object)?.rect ?? null;
+  // The log the log snake crawls on: one rect, or two when it straddles an edge.
+  private get logSnakeLogs(): Rect[] {
+    return this.laneRects(LADY_LANE).filter(({ index }) => index === this.logSnake?.object).map(({ rect }) => rect);
   }
 
   // Carried off the field, in the water, under a vehicle, or caught by a hazard.
@@ -462,7 +462,7 @@ export class FrogCrossing implements CanvasGame {
       if (this.snake.x > WIDTH) this.snake.x = -SNAKE_LENGTH;
       if (this.snake.x < -SNAKE_LENGTH) this.snake.x = WIDTH;
     }
-    const log = this.logSnakeLog;
+    const [log] = this.logSnakeLogs;
     if (this.logSnake && log) {
       const end = log.width - SNAKE_LENGTH;
       this.logSnake.along += this.logSnake.direction * distance;

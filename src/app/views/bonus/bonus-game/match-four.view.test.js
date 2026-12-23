@@ -36,7 +36,7 @@ describe('BonusGameView (Match Four)', () => {
 
   it('drops a disc on a click, then lets the AI think before answering', () => {
     open();
-    expect(view.documentTitle()).toBe('Match Four');
+    expect($('h1').textContent).toBe('Match Four');
     expect($('h1').textContent).toBe('Match Four');
     expect(status()).toBe('Your turn (Red).');
 

@@ -1,7 +1,8 @@
 import {
-  applyFields, cryptoRandom, cellAt, emptyGrid, levelFrom, levelOption, pick, pickFields, setCell,
-  type GridGame, type GameDefinition, type Grid, type MouseButton, type MouseWheel, type Random, type Snapshot, type TouchLayout, type KeyHint,
+  clamp, applyFields, cryptoRandom, cellAt, emptyGrid, levelFrom, levelOption, pick, pickFields, setCell,
+  type GridGame, type GameDefinition, type Grid, type MouseButton, type MouseWheel, type Random, type Snapshot, type KeyHint,
 } from '../game.js';
+import { DROP_REPEAT, fallingTouch, keyOfButton, keyOfWheel } from '../falling-controls.js';
 import { KINDS, TETROMINOES, type Shape, type TetrominoKind } from './tetrominoes.js';
 
 // Game Boy values: its well, gravity and scoring.
@@ -39,9 +40,6 @@ export interface FallingBlocksOptions {
   random?: Random;
 }
 
-// A held move or drop repeats this often: the D-pad's, and the mouse's right button.
-const REPEAT_MS = 120;
-
 export class FallingBlocks implements GridGame {
   readonly rules = [
     'Goal: complete rows to clear them, before the pile reaches the top.',
@@ -53,20 +51,14 @@ export class FallingBlocks implements GridGame {
   readonly title = 'Falling Blocks';
   readonly width = WIDTH;
   readonly height = HEIGHT;
-  // On touch, the button rotates: the D-pad has no 'up', so a piece never turns by accident.
-  readonly touch: TouchLayout = {
-    directions: ['left', 'right', 'down'],
-    repeatMs: REPEAT_MS,
-    action: { label: 'Rotate', code: 'ArrowUp', onPad: true },
-  };
+  readonly touch = fallingTouch('Rotate');
   readonly keyHints: KeyHint[] = [
     { action: 'Move', codes: ['ArrowLeft', 'ArrowRight', 'ArrowDown'] },
     { action: 'Rotate', codes: ['ArrowUp', 'KeyE'] },
     { action: 'Rotate back', codes: ['KeyQ'] },
   ];
   readonly mouseHint = 'Mouse: move, left click or wheel up to rotate, right click or wheel down to drop';
-  // Held, the right button keeps dropping, as ↓ does.
-  readonly mouseRepeat = { button: 'right' as const, ms: REPEAT_MS };
+  readonly mouseRepeat = DROP_REPEAT;
 
   score = 0;
   level = 1;
@@ -146,7 +138,7 @@ export class FallingBlocks implements GridGame {
   // one step at a time, so it stops at a wall or a block rather than jumping across.
   handleMouseMove(x: number): void {
     if (this.isOver || this.phase !== 'falling') return;
-    const target = Math.min(Math.max(Math.floor(x), 0), WIDTH - 1);
+    const target = clamp(Math.floor(x), 0, WIDTH - 1);
     const columns: number[] = [];
     this.eachBlock(this.piece.shape, 0, 0, (bx) => columns.push(bx));
     const middle = Math.floor((Math.min(...columns) + Math.max(...columns)) / 2);
@@ -158,15 +150,13 @@ export class FallingBlocks implements GridGame {
     }
   }
 
-  // Left click rotates clockwise, as ↑ does; right click drops a row, as ↓ does.
   handleMouseDown(button: MouseButton): void {
-    if (button === 'middle') return;
-    this.handleKey(button === 'left' ? 'ArrowUp' : 'ArrowDown');
+    const key = keyOfButton(button);
+    if (key) this.handleKey(key);
   }
 
-  // Wheel up rotates, as a left click does; wheel down drops a row, as a right click does.
   handleMouseWheel(direction: MouseWheel): void {
-    this.handleKey(direction === 'up' ? 'ArrowUp' : 'ArrowDown');
+    this.handleKey(keyOfWheel(direction));
   }
 
   cells(): Grid {
@@ -254,6 +244,8 @@ export class FallingBlocks implements GridGame {
   private spawn(): void {
     this.piece = { kind: this.next, shape: TETROMINOES[this.next], x: WIDTH / 2 - 2, y: 0 };
     this.next = this.randomKind();
+    // No room for it: topped out, as when a piece locks at the top.
+    if (!this.fits(this.piece.shape, this.piece.x, this.piece.y)) this.phase = 'curtain';
   }
 
   private randomKind(): TetrominoKind {

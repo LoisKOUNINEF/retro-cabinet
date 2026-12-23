@@ -360,4 +360,13 @@ describe('Brick Breaker', () => {
       { action: 'Launch', codes: ['ArrowUp', 'KeyZ', 'KeyW'] },
     ]);
   });
+
+  it('bounces off the brick it overlaps most: a flat wall never turns it sideways', () => {
+    // Just left of the joint, the ball barely touches the right brick, listed first.
+    const game = setUp(new BrickBreaker(), [brick(116, 40), brick(100, 40)], { x: 114, y: 51.5, vx: 20, vy: -140 });
+    for (let i = 0; i < 4; i++) game.tick(16);
+    expect(game.balls[0].vx).toBe(20);
+    expect(game.balls[0].vy).toBe(140);
+    expect(game.bricks.map(({ x }) => x)).toEqual([116, SPARE.x]);
+  });
 });

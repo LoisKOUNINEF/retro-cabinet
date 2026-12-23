@@ -15,8 +15,6 @@ export const BONUS_GAMES = [
   {
     id: 'dots-and-boxes',
     title: 'Dots and Boxes',
-    // The card's title fits ~8 characters a line: "Dots and" would take a third one.
-    cardTitle: 'Dots and Boxes',
     icon: DOTS_AND_BOXES_ICON,
     load: () => import('./dots-and-boxes/dots-and-boxes.js').then((m) => m.dotsAndBoxesGame),
   },
@@ -62,7 +60,7 @@ export const BONUS_GAMES = [
     icon: MATCHING_PAIRS_ICON,
     load: () => import('./matching-pairs/matching-pairs.js').then((m) => m.matchingPairsGame),
   },
-] as const satisfies readonly { id: string; title: string; cardTitle?: string; icon: Sprite; load: () => Promise<BonusGameDefinition> }[];
+] as const satisfies readonly { id: string; title: string; icon: Sprite; load: () => Promise<BonusGameDefinition> }[];
 
 // Games taken out of the cabinet: their code is kept, but no route, card or menu leads to them.
 export const RETIRED_GAMES = [

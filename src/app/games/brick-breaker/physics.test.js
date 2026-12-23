@@ -12,13 +12,13 @@ describe('Brick Breaker physics', () => {
   });
 
   it('bounces on y when hitting the top or bottom of a rect', () => {
-    expect(hitRect(ball(18, 8), rect)).toBe('y');
-    expect(hitRect(ball(18, 20), rect)).toBe('y');
+    expect(hitRect(ball(18, 8), rect).side).toBe('y');
+    expect(hitRect(ball(18, 20), rect).side).toBe('y');
   });
 
   it('bounces on x when hitting the side of a rect', () => {
-    expect(hitRect(ball(8, 14), rect)).toBe('x');
-    expect(hitRect(ball(28, 14), rect)).toBe('x');
+    expect(hitRect(ball(8, 14), rect).side).toBe('x');
+    expect(hitRect(ball(28, 14), rect).side).toBe('x');
   });
 
   it('sends the ball straight up from the centre of the paddle', () => {

@@ -1,8 +1,9 @@
 import { MinefieldBoardComponent, type MinefieldBoardConfig, type MinefieldView } from '../../../components/minefield-board/minefield-board.component.js';
 import type { Stat } from '../../../components/stats/stat/stat.component.js';
 import type { TallyResult } from '../../../services/persistence/persistence.service.js';
-import { applyFields, pickFields, ARROW_DIRECTIONS, choiceOf, shuffle, type GameOption, type Random, type Settings, ARROW_CODES, PICK_CODES, type KeyHint, type Snapshot } from '../../game.js';
+import { applyFields, pickFields, choiceOf, shuffle, type GameOption, type Random, type Settings, ARROW_CODES, PICK_CODES, type KeyHint, type Snapshot } from '../../game.js';
 import type { BonusGame, BonusGameDefinition, ClickHints } from '../bonus-game.js';
+import { arrowTarget, type GridLayout, neighbours } from '../grid.js';
 
 export const SIZE_OPTION: GameOption<'easy' | 'medium' | 'hard'> = {
   key: 'size',
@@ -106,14 +107,10 @@ export class Minefield implements BonusGame {
   }
 
   get status(): string {
-    const again = ' Press Enter or New round to play again.';
-    if (this._won) return `Cleared in ${Math.ceil(this.elapsed / SECOND)} s!${again}`;
-    if (this.exploded !== null) return `Boom! You hit a mine.${again}`;
+    if (this._won) return `Cleared in ${Math.ceil(this.elapsed / SECOND)} s!`;
+    if (this.exploded !== null) return 'Boom! You hit a mine.';
     return this._laid ? 'Careful…' : 'Dig anywhere: the first cell is always safe.';
   }
-
-  // Nothing but the player's moves: the clock only shows the time.
-  readonly awaitsPlayer = true;
 
   snapshot(): Snapshot {
     return pickFields(this, SAVED_FIELDS);
@@ -145,7 +142,7 @@ export class Minefield implements BonusGame {
   }
 
   // Arrows move, Enter or Space digs, F flags.
-  handleKey(code: string): boolean {
+  handleKey(code: string, layout: GridLayout = { columns: this.columns }): boolean {
     if (code === 'Enter' || code === 'Space') {
       this.select(this.cursor, 'dig');
       return true;
@@ -154,11 +151,9 @@ export class Minefield implements BonusGame {
       this.select(this.cursor, 'flag');
       return true;
     }
-    const direction = ARROW_DIRECTIONS[code];
-    if (!direction) return false;
-    const row = Math.min(Math.max(Math.floor(this.cursor / this.columns) + direction.y, 0), this.rows - 1);
-    const column = Math.min(Math.max((this.cursor % this.columns) + direction.x, 0), this.columns - 1);
-    this.cursor = row * this.columns + column;
+    const target = arrowTarget(code, this.cursor, this.cells.length, layout);
+    if (target === null) return false;
+    this.cursor = target;
     return true;
   }
 
@@ -170,17 +165,7 @@ export class Minefield implements BonusGame {
   }
 
   neighbours(index: number): number[] {
-    const row = Math.floor(index / this.columns);
-    const column = index % this.columns;
-    const around: number[] = [];
-    for (let dr = -1; dr <= 1; dr++) {
-      for (let dc = -1; dc <= 1; dc++) {
-        const r = row + dr;
-        const c = column + dc;
-        if ((dr || dc) && r >= 0 && r < this.rows && c >= 0 && c < this.columns) around.push(r * this.columns + c);
-      }
-    }
-    return around;
+    return neighbours(index, this.rows, this.columns);
   }
 
   private flag(index: number): void {

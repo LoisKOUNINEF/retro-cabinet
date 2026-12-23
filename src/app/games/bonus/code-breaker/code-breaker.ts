@@ -3,6 +3,7 @@ import type { Stat } from '../../../components/stats/stat/stat.component.js';
 import type { TallyResult } from '../../../services/persistence/persistence.service.js';
 import { applyFields, pickFields, choiceOf, pick, shuffle, type GameOption, type Random, type Settings, type KeyHint, type Snapshot } from '../../game.js';
 import { clickHint, type BonusGame, type BonusGameDefinition } from '../bonus-game.js';
+import { digitFrom } from '../digit-key.js';
 import { EMPTY, PEGS } from './pegs.js';
 
 export const DIFFICULTY_OPTION: GameOption<'easy' | 'normal' | 'hard'> = {
@@ -141,11 +142,10 @@ export class CodeBreaker implements BonusGame {
   }
 
   get status(): string {
-    const again = ' Press Enter or New round to play again.';
     const count = this.guesses.length;
     switch (this.outcome) {
-      case 'wins': return `Cracked in ${count} ${count === 1 ? 'guess' : 'guesses'}!${again}`;
-      case 'losses': return `Out of tries: the code was ${pegNames(this.code)}.${again}`;
+      case 'wins': return `Cracked in ${count} ${count === 1 ? 'guess' : 'guesses'}!`;
+      case 'losses': return `Out of tries: the code was ${pegNames(this.code)}.`;
       default: {
         const last = this.guesses.at(-1);
         const told = last ? `${last.exact} in place, ${last.misplaced} misplaced. ` : '';
@@ -160,9 +160,6 @@ export class CodeBreaker implements BonusGame {
     if (this.isOver || !this.palette.includes(peg)) return false;
     return this.ruleSet.repeats || this.current.every((placed, i) => placed !== peg || i === this.cursor);
   }
-
-  // Nothing but the player's moves.
-  readonly awaitsPlayer = true;
 
   snapshot(): Snapshot {
     return pickFields(this, SAVED_FIELDS);
@@ -191,9 +188,9 @@ export class CodeBreaker implements BonusGame {
 
   // 1–9 put the palette's pegs, ←/→ aim, Backspace and Delete empty a hole, Enter checks.
   handleKey(code: string): boolean {
-    const digit = /^(?:Digit|Numpad)([1-9])$/.exec(code);
+    const digit = digitFrom(code);
     if (digit) {
-      const peg = this.palette[Number(digit[1]) - 1];
+      const peg = this.palette[digit - 1];
       if (peg !== undefined) this.select(peg);
       return true;
     }

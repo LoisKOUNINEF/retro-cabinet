@@ -37,11 +37,18 @@ export function rotate({ vx, vy }: Velocity, angle: number): Velocity {
   return { vx: vx * cos - vy * sin, vy: vx * sin + vy * cos };
 }
 
+// `value`, kept from `min` to `max`.
+export const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
+
 // `value` moved towards `target` by at most `maxStep` (e.g. a paddle chasing the mouse at its top speed).
 export function approach(value: number, target: number, maxStep: number): number {
   const gap = target - value;
   return value + Math.sign(gap) * Math.min(Math.abs(gap), maxStep);
 }
+
+// How many steps of at most `size` a move of `distance` is split into, checking collisions after each:
+// a fast ball or shot can't skip over what it should hit.
+export const stepCount = (distance: number, size: number) => Math.max(1, Math.ceil(distance / size));
 
 // A position on a field that wraps around: always within [0, size).
 export const wrap = (value: number, size: number) => ((value % size) + size) % size;
@@ -105,30 +112,35 @@ export interface TouchLayout {
 
 export const DEFAULT_TOUCH: TouchLayout = { directions: ['up', 'down', 'left', 'right'] };
 
+// What every game shows and does, the cabinet's (Game) and the bonus ones (BonusGame).
+export interface PlayableGame extends SavableGame {
+  readonly isOver: boolean;
+  // How to play, listed by the Play section's Rules button: the goal first, then a few short lines.
+  // A getter in games whose rules depend on their options. Only characters the body font draws (see KeyHint).
+  readonly rules: string[];
+  // The game's keys, listed by the Play section's Controls button (Space, play/pause, is in the status).
+  // A getter for keys that depend on the options (e.g. Code Breaker's palette).
+  readonly keyHints?: KeyHint[];
+  // dt: the ms that really passed since the previous tick, or since the wait began (most grid games ignore it).
+  tick(dt: number): void;
+}
+
 // Contract between a game and the GameView: the game owns its state and rules,
 // knows nothing about the DOM or timers. It is either a GridGame or a CanvasGame.
-interface BaseGame extends SavableGame {
+interface BaseGame extends PlayableGame {
   readonly id: string;
   readonly title: string;
   readonly width: number;
   readonly height: number;
   readonly score: number;
   readonly level: number;
-  readonly isOver: boolean;
   // False for games without levels (e.g. Table Tennis): the HUD and score table leave the level out.
   readonly showsLevel?: boolean;
 
   // Touch layout, when it differs from DEFAULT_TOUCH (4-way D-pad, no button).
   readonly touch?: TouchLayout;
-  // How to play, listed by the Play section's Rules button: the goal first, then a few short lines.
-  // A getter in games whose rules depend on their options. Only characters the body font draws (see KeyHint).
-  readonly rules: string[];
-  // The game's keys, listed by the Play section's Controls button (Space, play/pause, is in the status).
-  readonly keyHints?: KeyHint[];
 
   reset(): void;
-  // dt: ms elapsed since the previous tick (most grid games ignore it).
-  tick(dt: number): void;
   handleKey?(code: string): void;
   // For keys held down, e.g. Brick Breaker's paddle.
   handleKeyUp?(code: string): void;
@@ -178,10 +190,6 @@ export interface GameOption<T extends string = string> {
   defaultValue?: T;
 }
 
-export function defaultChoice<T extends string>({ choices, defaultValue }: GameOption<T>): T | '' {
-  return defaultValue ?? choices[0]?.value ?? '';
-}
-
 // The option's value in `settings`, typed; its default when missing or not one of its choices.
 export function choiceOf<T extends string>(settings: Settings, option: GameOption<T>): T {
   const chosen = option.choices.find((choice) => choice.value === settings[option.key]);
@@ -198,9 +206,24 @@ export interface GameDefinition extends SavableDefinition {
   create(settings: Settings): Game;
 }
 
-export function defaultSettings(options: GameOption[] = []): Settings {
-  return Object.fromEntries(options.map((option) => [option.key, defaultChoice(option)]));
+// Each option's value in `stored`, which may be anything (a save, an older version's settings):
+// its default when missing or no longer one of its choices.
+export function validSettings(stored: unknown, options: readonly GameOption[] = []): Settings {
+  const settings = typeof stored === 'object' && stored !== null ? stored as Settings : {};
+  return Object.fromEntries(options.map((option) => [option.key, choiceOf(settings, option)]));
 }
+
+export const defaultSettings = (options?: readonly GameOption[]) => validSettings({}, options);
+
+export type Difficulty = 'easy' | 'medium' | 'hard';
+
+// How well the computer plays, in the games with an opponent.
+export const DIFFICULTY_OPTION: GameOption<Difficulty> = {
+  key: 'difficulty',
+  label: 'Difficulty',
+  choices: [{ value: 'easy', label: 'Easy' }, { value: 'medium', label: 'Medium' }, { value: 'hard', label: 'Hard' }],
+  defaultValue: 'medium',
+};
 
 const MAX_START_LEVEL = 10;
 
@@ -213,7 +236,7 @@ export const levelOption: GameOption = {
 
 export function levelFrom(settings: Settings): number {
   const level = Math.floor(Number(settings.level));
-  return Number.isFinite(level) ? Math.min(Math.max(level, 1), MAX_START_LEVEL) : 1;
+  return Number.isFinite(level) ? clamp(level, 1, MAX_START_LEVEL) : 1;
 }
 
 const LIVES_CHOICES = [3, 6, 9, 99];

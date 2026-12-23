@@ -1,8 +1,10 @@
 import { MatchFourBoardComponent, type MatchFourBoardConfig } from '../../../components/match-four-board/match-four-board.component.js';
 import type { TallyResult } from '../../../services/persistence/persistence.service.js';
-import { applyFields, choiceOf, pickFields, type Random, type Settings, type Snapshot, PICK_CODES, type KeyHint } from '../../game.js';
+import { applyFields, choiceOf, pickFields, type Random, type Settings, type Snapshot, PICK_CODES, type KeyHint, DIFFICULTY_OPTION, type Difficulty, clamp } from '../../game.js';
 import { clickHint, type BonusGame, type BonusGameDefinition } from '../bonus-game.js';
-import { AI_DELAY_MS, DIFFICULTY_OPTION, FIRST_OPTION, type Difficulty } from '../turns.js';
+import { digitFrom } from '../digit-key.js';
+import { OpponentTurn } from '../opponent-turn.js';
+import { FIRST_OPTION } from '../turns.js';
 import { COLOUR_OPTION, MATCH_FOUR_OPTIONS, chooseColumn } from './ai.js';
 import { COLUMNS, MatchFour, other, type Disc } from './rules.js';
 
@@ -16,7 +18,7 @@ export interface MatchFourOptions {
   random: Random;
 }
 
-// Saved while it's the player's turn: the MatchFour's fields, and the round's own.
+// Saved: the MatchFour's fields, and the round's own.
 const GAME_FIELDS = ['board', 'turn', 'result', 'winLine', 'lastCell'];
 const SAVED_FIELDS = ['cursor'];
 
@@ -32,13 +34,12 @@ export class MatchFourRound implements BonusGame {
   readonly game: MatchFour;
   // Keyboard cursor, as a column.
   cursor = CENTRE;
-  // Time left before the AI plays, while it's its turn.
-  private _aiWait: number | null = null;
+  private readonly _opponent = new OpponentTurn(() => this.aiPlays());
 
   constructor(private readonly options: MatchFourOptions) {
     const { playerDisc, aiFirst } = options;
     this.game = new MatchFour(aiFirst ? other(playerDisc) : playerDisc);
-    if (aiFirst) this._aiWait = AI_DELAY_MS;
+    if (aiFirst) this._opponent.start();
   }
 
   get playerDisc(): Disc {
@@ -61,17 +62,11 @@ export class MatchFourRound implements BonusGame {
   }
 
   get status(): string {
-    const again = ' Press Enter or New round to play again.';
     const { result } = this.game;
-    if (result === 'draw') return `Draw.${again}`;
-    if (result === this.playerDisc) return `You win!${again}`;
-    if (result) return `Your opponent wins.${again}`;
+    if (result === 'draw') return 'Draw.';
+    if (result === this.playerDisc) return 'You win!';
+    if (result) return 'Your opponent wins.';
     return this.locked ? 'Thinking…' : `Your turn (${capitalized(this.playerDisc)}).`;
-  }
-
-  // The player's turn, with the AI's move done.
-  get awaitsPlayer(): boolean {
-    return !this.locked && this._aiWait === null;
   }
 
   snapshot(): Snapshot {
@@ -81,27 +76,26 @@ export class MatchFourRound implements BonusGame {
   restore(snapshot: Snapshot): void {
     applyFields(this, snapshot, SAVED_FIELDS);
     applyFields(this.game, snapshot['game'] as Snapshot, GAME_FIELDS);
-    // Saved on the player's turn; should it be the AI's, it plays again.
-    this._aiWait = this.locked && !this.isOver ? AI_DELAY_MS : null;
+    this._opponent.resume(this.locked && !this.isOver);
   }
 
   nextTickIn(): number | null {
-    return this._aiWait;
+    return this._opponent.wait;
   }
 
   tick(dt: number): void {
-    if (this._aiWait === null) return;
-    this._aiWait -= dt;
-    if (this._aiWait > 0) return;
-    this._aiWait = null;
-    const { board, turn } = this.game;
-    this.game.drop(chooseColumn(board, turn, this.options.difficulty, this.options.random));
+    this._opponent.tick(dt);
   }
 
   select(column: number): void {
     if (this.locked || !this.game.drop(column)) return;
     this.cursor = column;
-    if (!this.game.result) this._aiWait = AI_DELAY_MS;
+    if (!this.game.result) this._opponent.start();
+  }
+
+  private aiPlays(): void {
+    const { board, turn } = this.game;
+    this.game.drop(chooseColumn(board, turn, this.options.difficulty, this.options.random));
   }
 
   // ←/→ move the cursor, Enter or Space drops there; 1–7 drop straight in a column.
@@ -111,12 +105,12 @@ export class MatchFourRound implements BonusGame {
       return true;
     }
     if (code === 'ArrowLeft' || code === 'ArrowRight') {
-      this.cursor = Math.min(Math.max(this.cursor + (code === 'ArrowLeft' ? -1 : 1), 0), COLUMNS - 1);
+      this.cursor = clamp(this.cursor + (code === 'ArrowLeft' ? -1 : 1), 0, COLUMNS - 1);
       return true;
     }
-    const digit = /^(?:Digit|Numpad)([1-7])$/.exec(code);
-    if (!digit) return false;
-    this.cursor = Number(digit[1]) - 1;
+    const digit = digitFrom(code);
+    if (!digit || digit > COLUMNS) return false;
+    this.cursor = digit - 1;
     this.select(this.cursor);
     return true;
   }

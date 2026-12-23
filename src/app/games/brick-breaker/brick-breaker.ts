@@ -1,7 +1,8 @@
 import {
-  applyFields, approach, cryptoRandom, isFireKey, isOn, FIRE_KEYS, levelFrom, levelOption, livesFrom, livesOption, onOff, overlaps, pick, pickFields, rotate, withSpeed,
+  clamp, stepCount, applyFields, cryptoRandom, isFireKey, isOn, FIRE_KEYS, levelFrom, levelOption, livesFrom, livesOption, onOff, overlaps, pick, pickFields, rotate, withSpeed,
   type CanvasGame, type GameDefinition, type KeyHint, type MouseButton, type Random, type Rect, type Snapshot, type TouchLayout,
 } from '../game.js';
+import { PaddleInput } from '../paddle.js';
 import { drawBrickBreaker } from './brick-breaker.draw.js';
 import {
   BRICK_HEIGHT, BRICK_POINTS, BRICK_WIDTH, CAPSULE_HEIGHT, HEIGHT, LAYOUTS, PADDLE_HEIGHT, PADDLE_Y, TOP_ROWS, WIDTH,
@@ -82,9 +83,7 @@ export class BrickBreaker implements CanvasGame {
   bricks: Brick[] = [];
   capsule: Capsule | null = null;
   effect: 'enlarge' | 'slow' | 'catch' | null = null;
-  private _held = { left: false, right: false };
-  // Where the mouse wants the paddle's centre, until a key takes over or the game pauses.
-  private _mouseX: number | null = null;
+  private readonly _input = new PaddleInput('ArrowLeft', 'ArrowRight');
   private _stuckMs = 0;
   private readonly random: Random;
 
@@ -136,24 +135,20 @@ export class BrickBreaker implements CanvasGame {
   }
 
   handleKey(code: string): void {
-    if (code === 'ArrowLeft') this._held.left = true;
-    if (code === 'ArrowRight') this._held.right = true;
+    this._input.press(code);
     if (code === 'ArrowUp' || isFireKey(code)) this.launch();
   }
 
   handleKeyUp(code: string): void {
-    if (code === 'ArrowLeft') this._held.left = false;
-    if (code === 'ArrowRight') this._held.right = false;
+    this._input.release(code);
   }
 
   releaseKeys(): void {
-    this._held = { left: false, right: false };
-    this._mouseX = null;
+    this._input.releaseAll();
   }
 
-  // The paddle heads for the mouse at its keyboard speed, so the mouse aims better but reaches no faster.
   handleMouseMove(x: number): void {
-    this._mouseX = x;
+    this._input.aimAt(x);
   }
 
   // Left click launches, as ↑ does.
@@ -209,15 +204,9 @@ export class BrickBreaker implements CanvasGame {
     else this.serve();
   }
 
-  // A held arrow wins over the mouse, and drops its target: letting go doesn't swing the paddle back.
   private movePaddle(seconds: number): void {
-    const direction = Number(this._held.right) - Number(this._held.left);
-    if (direction !== 0) this._mouseX = null;
-    const step = PADDLE_SPEED * seconds;
-    const x = direction === 0 && this._mouseX !== null
-      ? approach(this.paddle.x, this._mouseX - this.paddle.width / 2, step)
-      : this.paddle.x + direction * step;
-    this.paddle.x = Math.min(Math.max(x, 0), WIDTH - this.paddle.width);
+    const x = this._input.move(this.paddle.x, PADDLE_SPEED * seconds, this.paddle.width / 2);
+    this.paddle.x = clamp(x, 0, WIDTH - this.paddle.width);
     this.balls.filter((ball) => ball.stuck).forEach((ball) => ball.x = this.paddle.x + ball.offset);
   }
 
@@ -230,7 +219,7 @@ export class BrickBreaker implements CanvasGame {
 
   private moveBall(ball: Ball, seconds: number): void {
     if (ball.stuck) return;
-    const steps = Math.max(1, Math.ceil((Math.hypot(ball.vx, ball.vy) * seconds) / SUBSTEP));
+    const steps = stepCount(Math.hypot(ball.vx, ball.vy) * seconds, SUBSTEP);
     for (let i = 0; i < steps && !ball.stuck; i++) {
       ball.x += (ball.vx * seconds) / steps;
       ball.y += (ball.vy * seconds) / steps;
@@ -257,21 +246,22 @@ export class BrickBreaker implements CanvasGame {
     Object.assign(ball, paddleBounce(ball.x, this.paddleRect, this.ballSpeed()));
   }
 
-  // Bounces off the first brick it's moving into. A ball still overlapping a brick
-  // it just bounced off is moving away from it: no second flip, no second hit.
+  // Bounces off the brick it overlaps most: at a joint, the next one is only grazed. A ball still
+  // overlapping a brick it just bounced off is moving away from it: no second flip, no second hit.
   private bounceOffBricks(ball: Ball): void {
-    for (const brick of this.bricks) {
-      const side = hitRect(ball, brick);
-      if (!side) continue;
-      const towards = side === 'x'
-        ? Math.sign(ball.vx) === Math.sign(brick.x + brick.width / 2 - ball.x)
-        : Math.sign(ball.vy) === Math.sign(brick.y + brick.height / 2 - ball.y);
-      if (!towards) continue;
-      if (side === 'x') ball.vx = -ball.vx;
-      else ball.vy = -ball.vy;
-      this.hitBrick(brick);
-      return;
-    }
+    const hits = this.bricks.flatMap((brick) => {
+      const hit = hitRect(ball, brick);
+      return hit ? [{ brick, ...hit }] : [];
+    });
+    if (!hits.length) return;
+    const { brick, side } = hits.reduce((most, hit) => (hit.area > most.area ? hit : most));
+    const towards = side === 'x'
+      ? Math.sign(ball.vx) === Math.sign(brick.x + brick.width / 2 - ball.x)
+      : Math.sign(ball.vy) === Math.sign(brick.y + brick.height / 2 - ball.y);
+    if (!towards) return;
+    if (side === 'x') ball.vx = -ball.vx;
+    else ball.vy = -ball.vy;
+    this.hitBrick(brick);
   }
 
   private hitBrick(brick: Brick): void {
@@ -326,7 +316,7 @@ export class BrickBreaker implements CanvasGame {
   // Keeps the paddle's centre, within the walls.
   private resizePaddle(width: number): void {
     const centre = this.paddle.x + this.paddle.width / 2;
-    this.paddle = { x: Math.min(Math.max(centre - width / 2, 0), WIDTH - width), width };
+    this.paddle = { x: clamp(centre - width / 2, 0, WIDTH - width), width };
   }
 
   // Disruption: the ball splits into three, fanned out by ±20°.

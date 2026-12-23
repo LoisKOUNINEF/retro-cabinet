@@ -89,11 +89,11 @@
     inset: 0 30%;
   }
 
-  &:disabled {
+  &[aria-disabled="true"] {
     cursor: default;
   }
 
-  &:not(:disabled):hover::before {
+  &:not([aria-disabled="true"]):hover::before {
     background: var(--you);
     opacity: 0.5;
   }

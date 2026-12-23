@@ -89,7 +89,7 @@ describe('Shut the Box', () => {
     roll(round);
     expect(round.outcome).toBe('losses');
     expect(round.playerScore).toBe(9);
-    expect(round.status).toBe('Nothing adds up to 2: you score 9. Press Enter or New round to play again.');
+    expect(round.status).toBe('Nothing adds up to 2: you score 9.');
     round.select(0, 'roll');
     expect(round.phase).toBe('over');
   });
@@ -101,7 +101,7 @@ describe('Shut the Box', () => {
     round.select(6);
     expect(round.outcome).toBe('wins');
     expect(round.playerScore).toBe(0);
-    expect(round.status).toBe('You shut the box! Press Enter or New round to play again.');
+    expect(round.status).toBe('You shut the box!');
   });
 
   it('allows a single die once the tiles from 7 up are shut, with the option on', () => {
@@ -137,7 +137,7 @@ describe('Shut the Box', () => {
     runTicks(round);
     expect(round.open('ai')).toEqual([4]);
     expect(round.outcome).toBe('losses');
-    expect(round.status).toBe('You score 9, your opponent 4. Your opponent wins. Press Enter or New round to play again.');
+    expect(round.status).toBe('You score 9, your opponent 4. Your opponent wins.');
   });
 
   it('settles a vs round: a win, a draw, or the AI shutting its box', () => {

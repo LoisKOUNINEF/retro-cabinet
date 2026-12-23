@@ -52,7 +52,7 @@ describe('DotsAndBoxesBoardComponent', () => {
     boxes[0] = 'ai';
     board.update(config({ lines, boxes, lastLine: 13 }));
     expect(line(23)).toBe(untouched);
-    expect(line(0).disabled).toBe(true);
+    expect(line(0).getAttribute('aria-disabled')).toBe('true');
     expect(line(0).getAttribute('aria-label')).toBe('Line A1–A2: drawn by you');
     expect(line(13).classList.contains('dots-boxes__line--ai')).toBeTruthy();
     expect(line(13).classList.contains('dots-boxes__line--last')).toBeTruthy();
@@ -63,6 +63,6 @@ describe('DotsAndBoxesBoardComponent', () => {
 
   it('takes no line while it is the turn of the AI', () => {
     board.update(config({ locked: true }));
-    expect($$('.dots-boxes__line').every((button) => button.disabled)).toBeTruthy();
+    expect($$('.dots-boxes__line').every((button) => button.getAttribute('aria-disabled') === 'true')).toBeTruthy();
   });
 });

@@ -1,4 +1,4 @@
-import { applyFields, approach, choiceOf, cryptoRandom, defaultSettings, isOn, levelFrom, levelOption, livesFrom, livesOption, onOff, pickFields, quarterTurn, shuffle } from '#root/dist/src/app/games/game.js';
+import { applyFields, approach, choiceOf, clamp, cryptoRandom, defaultSettings, isOn, levelFrom, levelOption, livesFrom, livesOption, onOff, pickFields, quarterTurn, shuffle, stepCount, validSettings } from '#root/dist/src/app/games/game.js';
 
 describe('Game options', () => {
   it('offers starting levels 1 to 10, defaulting to 1', () => {
@@ -118,5 +118,21 @@ describe('Movement helpers', () => {
     // No -0, which would tell apart in Object.is and toEqual.
     expect(Object.is(quarterTurn(right, true).x, 0)).toBeTruthy();
     expect(Object.is(quarterTurn(left, false).x, 0)).toBeTruthy();
+  });
+});
+
+describe('Shared game helpers', () => {
+  it('keeps a value in range', () => {
+    expect([-5, 3, 12].map((value) => clamp(value, 0, 10))).toEqual([0, 3, 10]);
+  });
+
+  it('splits a move into steps no longer than asked, one at least', () => {
+    expect([0, 2, 2.1, 9].map((distance) => stepCount(distance, 2))).toEqual([1, 1, 2, 5]);
+  });
+
+  it('takes stored options only when they are still valid, whatever was stored', () => {
+    const option = { key: 'speed', label: 'Speed', choices: [{ value: 'slow', label: 'Slow' }, { value: 'fast', label: 'Fast' }] };
+    const speeds = [{ speed: 'fast' }, { speed: 'gone' }, { speed: 1 }, {}, null, 'text', [1]].map((stored) => validSettings(stored, [option]).speed);
+    expect(speeds).toEqual(['fast', 'slow', 'slow', 'slow', 'slow', 'slow', 'slow']);
   });
 });

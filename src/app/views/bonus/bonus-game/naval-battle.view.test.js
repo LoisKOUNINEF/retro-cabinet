@@ -31,7 +31,7 @@ describe('BonusGameView (Naval Battle)', () => {
 
   it('lays a random fleet, starts, and lets the AI answer a shot', () => {
     open();
-    expect(view.documentTitle()).toBe('Naval Battle');
+    expect($('h1').textContent).toBe('Naval Battle');
     action('random').click();
     expect(status()).toBe('Fleet ready: press Start (or Enter).');
     action('start').click();
@@ -62,5 +62,13 @@ describe('BonusGameView (Naval Battle)', () => {
     expect(status()).toContain('You sank their fleet in 17 shots!');
     expect(PersistenceService.getInstance().tally('naval-battle', 'medium-again')).toEqual({ wins: 1, draws: 0, losses: 0 });
     expect(PersistenceService.getInstance().best('naval-battle', 'medium-again')).toBe(17);
+  });
+
+  it('says how to place a ship on a touch screen', () => {
+    document.documentElement.classList.add('touch');
+    open();
+    $('[data-action="clear"]').click();
+    expect(status()).toBe('Place your Carrier (5): tap a cell, Rotate turns it.');
+    document.documentElement.classList.remove('touch');
   });
 });

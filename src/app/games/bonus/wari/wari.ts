@@ -1,9 +1,10 @@
 import { WariBoardComponent, type WariBoardConfig } from '../../../components/wari-board/wari-board.component.js';
 import type { Stat } from '../../../components/stats/stat/stat.component.js';
 import type { TallyResult } from '../../../services/persistence/persistence.service.js';
-import { applyFields, choiceOf, pickFields, type Random, type Settings, type Snapshot, PICK_CODES, type KeyHint } from '../../game.js';
+import { applyFields, choiceOf, pickFields, type Random, type Settings, type Snapshot, PICK_CODES, type KeyHint, DIFFICULTY_OPTION, type Difficulty, clamp } from '../../game.js';
 import { clickHint, type BonusGame, type BonusGameDefinition } from '../bonus-game.js';
-import { AI_DELAY_MS, DIFFICULTY_OPTION, FIRST_OPTION, type Difficulty } from '../turns.js';
+import { digitFrom } from '../digit-key.js';
+import { AI_DELAY_MS, FIRST_OPTION } from '../turns.js';
 import { WARI_OPTIONS, choosePit } from './ai.js';
 import { NO_CAPTURE_LIMIT, PITS_PER_SIDE, initialState, legalMoves, play, resultOf, seedsOn, sideOf, type WariMove, type WariState } from './rules.js';
 
@@ -17,6 +18,13 @@ export type Phase = 'idle' | 'thinking' | 'sowing' | 'capturing';
 
 // Saved between moves, on the player's turn: the position (a plain object) and what led to it.
 const SAVED_FIELDS = ['state', 'cursor', '_note'];
+
+// What a move took, told with the next status.
+function noteOf(move: WariMove): string {
+  if (move.grandSlam) return 'That would take every seed: nothing taken.';
+  if (!move.taken) return '';
+  return `${sideOf(move.from) === 'player' ? 'You take' : 'Your opponent takes'} ${move.taken}.`;
+}
 
 export interface WariOptions {
   difficulty: Difficulty;
@@ -94,7 +102,7 @@ export class WariRound implements BonusGame {
 
   get status(): string {
     const note = this._note ? `${this._note} ` : '';
-    if (this.isOver) return `${note}${this.ending()} Press Enter or New round to play again.`;
+    if (this.isOver) return `${note}${this.ending()}`;
     if (this.phase === 'sowing' || this.phase === 'capturing') return 'Sowing…';
     if (this.phase === 'thinking') return `${note}Thinking…`;
     const starving = seedsOn(this.state.pits, 'ai') === 0;
@@ -111,13 +119,10 @@ export class WariRound implements BonusGame {
     return `${why}${result}`;
   }
 
-  // The player's turn, every seed sown.
-  get awaitsPlayer(): boolean {
-    return !this.locked;
-  }
-
+  // A move still being shown is saved as played: `state` is the position before it.
   snapshot(): Snapshot {
-    return pickFields(this, SAVED_FIELDS);
+    const saved = pickFields(this, SAVED_FIELDS);
+    return this._move ? { ...saved, state: structuredClone(this._move.state), _note: noteOf(this._move) } : saved;
   }
 
   restore(snapshot: Snapshot): void {
@@ -126,7 +131,7 @@ export class WariRound implements BonusGame {
     this._move = null;
     this._sown = 0;
     this._wait = 0;
-    // Saved on the player's turn; should it be the AI's, it plays again.
+    // Saved before the AI's answer: it plays now.
     if (!this.isOver && this.state.turn === 'ai') this.think();
   }
 
@@ -154,12 +159,12 @@ export class WariRound implements BonusGame {
       return true;
     }
     if (code === 'ArrowLeft' || code === 'ArrowRight') {
-      this.cursor = Math.min(Math.max(this.cursor + (code === 'ArrowLeft' ? -1 : 1), 0), PITS_PER_SIDE - 1);
+      this.cursor = clamp(this.cursor + (code === 'ArrowLeft' ? -1 : 1), 0, PITS_PER_SIDE - 1);
       return true;
     }
-    const digit = /^(?:Digit|Numpad)([1-6])$/.exec(code);
-    if (!digit) return false;
-    this.cursor = Number(digit[1]) - 1;
+    const digit = digitFrom(code);
+    if (!digit || digit > PITS_PER_SIDE) return false;
+    this.cursor = digit - 1;
     this.select(this.cursor);
     return true;
   }
@@ -204,13 +209,10 @@ export class WariRound implements BonusGame {
 
   // The move is shown: its position becomes the game's, and the other side plays.
   private finish(move: WariMove): void {
-    const mover = sideOf(move.from);
     this.state = move.state;
     this._move = null;
     this._sown = 0;
-    this._note = move.grandSlam
-      ? 'That would take every seed: nothing taken.'
-      : move.taken ? `${mover === 'player' ? 'You take' : 'Your opponent takes'} ${move.taken}.` : '';
+    this._note = noteOf(move);
     this.phase = 'idle';
     if (!this.isOver && this.state.turn === 'ai') this.think();
     else this._wait = 0;

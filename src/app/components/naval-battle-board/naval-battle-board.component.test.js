@@ -112,7 +112,7 @@ describe('NavalBattleBoardComponent', () => {
     expect(enemy(99)).toBe(untouched);
     expect(enemy(10).getAttribute('aria-label')).toBe('B1: their Destroyer, sunk');
     expect(enemy(10).classList.contains('naval__cell--sunk')).toBeTruthy();
-    expect(enemy(10).disabled).toBe(true);
+    expect(enemy(10).getAttribute('aria-disabled')).toBe('true');
     expect(enemy(12).getAttribute('aria-label')).toBe('B3: miss');
     expect(own(0).getAttribute('aria-label')).toBe('A1: your Carrier, hit');
     expect(own(0).classList.contains('naval__cell--last')).toBeTruthy();
@@ -121,7 +121,7 @@ describe('NavalBattleBoardComponent', () => {
 
   it('takes no shot while the AI is playing', () => {
     board.update(config({ phase: 'battle', preview: null, locked: true }));
-    expect($$('.naval__sea--enemy .naval__cell').every((button) => button.disabled)).toBeTruthy();
+    expect($$('.naval__sea--enemy .naval__cell').every((button) => button.getAttribute('aria-disabled') === 'true')).toBeTruthy();
   });
   it('swaps the grid shown on phones in battle, keeping the choice until a new round', () => {
     expect($('.naval__swap')).toBeFalsy();

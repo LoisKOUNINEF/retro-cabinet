@@ -1,4 +1,4 @@
-import type { Rect } from '../game.js';
+import { wrap, type Rect } from '../game.js';
 
 // Screen layout, in logical units (16px tiles, as in the arcade): the canvas scales them.
 export const TILE = 16;
@@ -88,12 +88,10 @@ export function laneObjects(lane: Lane): LaneObject[] {
   return objects;
 }
 
-const mod = (n: number, m: number) => ((n % m) + m) % m;
-
 // Where an object is drawn once its lane has moved by offset px. Lanes loop around: an
 // object crossing an edge is in two places at once, half on each side.
 export function objectRects(object: LaneObject, row: number, offset: number): Rect[] {
-  const x = mod(object.x + offset, WIDTH);
+  const x = wrap(object.x + offset, WIDTH);
   const rect = { x, y: row * TILE, width: object.width, height: TILE };
   return x + object.width > WIDTH ? [rect, { ...rect, x: x - WIDTH }] : [rect];
 }

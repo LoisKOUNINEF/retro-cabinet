@@ -61,11 +61,11 @@
   background: var(--surface-elevated);
   cursor: pointer;
 
-  &:disabled {
+  &[aria-disabled="true"] {
     cursor: default;
   }
 
-  &:not(:disabled):hover {
+  &:not([aria-disabled="true"]):hover {
     border-color: var(--text-secondary);
   }
 

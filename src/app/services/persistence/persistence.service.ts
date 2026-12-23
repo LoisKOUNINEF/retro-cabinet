@@ -1,5 +1,5 @@
 import { Service } from '../../../core/index.js';
-import { SAVE_VERSION, defaultChoice, type GameOption, type Settings, type Snapshot } from '../../games/game.js';
+import { SAVE_VERSION, type GameOption, type Settings, type Snapshot, validSettings } from '../../games/game.js';
 
 const PREFIX = 'retro-cabinet';
 const MAX_SCORES = 5;
@@ -61,20 +61,13 @@ const isReward = (value: unknown): value is Reward =>
 
 const count = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
 
-// Each option's stored value, or its default when missing or no longer one of its choices.
-export function validSettings(stored: unknown, options: GameOption[] = []): Settings {
-  const record = isRecord(stored) ? stored : {};
-  return Object.fromEntries(options.map((option) => {
-    const value = record[option.key];
-    const isValid = typeof value === 'string' && option.choices.some((choice) => choice.value === value);
-    return [option.key, isValid ? value : defaultChoice(option)];
-  }));
-}
-
 // Everything the app keeps between visits, per game: chosen options, the top-5 table
 // and one saved game; and once, the reward. Plain JSON in localStorage; when storage is unavailable
 // (private mode, full quota), reads fall back to defaults and writes are skipped.
 export class PersistenceService extends Service<PersistenceService> {
+  // A reward that couldn't be stored: kept until the page is reloaded.
+  private _unstoredReward: Reward | null = null;
+
   // The stored options, falling back to each option's default when missing or no longer valid.
   settings(gameId: string, options: GameOption[] = []): Settings {
     return validSettings(this.read('settings', gameId), options);
@@ -89,15 +82,14 @@ export class PersistenceService extends Service<PersistenceService> {
     return Array.isArray(scores) ? scores.filter(isScoreEntry) : [];
   }
 
-  // Adds a result to the table: its rank (0 = best) if it made the top 5, else null.
+  // Adds a result to the table: its rank (0 = best) if it made the top 5 and could be stored, else null.
   addScore(gameId: string, entry: ScoreEntry): number | null {
     if (entry.score <= 0) return null;
     // A tie ranks below the existing score (the sort is stable).
     const table = [...this.scores(gameId), entry].sort((a, b) => b.score - a.score).slice(0, MAX_SCORES);
     const rank = table.indexOf(entry);
     if (rank === -1) return null;
-    this.write('scores', gameId, table);
-    return rank;
+    return this.write('scores', gameId, table) ? rank : null;
   }
 
   // A save from another version of the game can't be trusted: it is dropped.
@@ -125,25 +117,21 @@ export class PersistenceService extends Service<PersistenceService> {
 
   // The tally kept under `key` (e.g. a difficulty), zeros if none yet.
   tally(gameId: string, key: string): Tally {
-    const all = this.read('tally', gameId);
-    const stored = isRecord(all) ? all[key] : undefined;
+    const stored = this.entries('tally', gameId)[key];
     if (!isRecord(stored)) return { wins: 0, draws: 0, losses: 0 };
     return { wins: count(stored.wins), draws: count(stored.draws), losses: count(stored.losses) };
   }
 
   recordResult(gameId: string, key: string, result: TallyResult): Tally {
-    const stored = this.read('tally', gameId);
-    const all = isRecord(stored) ? stored : {};
     const tally = this.tally(gameId, key);
     tally[result] += 1;
-    this.write('tally', gameId, { ...all, [key]: tally });
+    this.writeEntry('tally', gameId, key, tally);
     return tally;
   }
 
   // The best (lowest) value kept under `key`, e.g. fewest misses; null if none yet.
   best(gameId: string, key: string): number | null {
-    const all = this.read('best', gameId);
-    const stored = isRecord(all) ? all[key] : undefined;
+    const stored = this.entries('best', gameId)[key];
     return typeof stored === 'number' && Number.isFinite(stored) ? stored : null;
   }
 
@@ -151,23 +139,33 @@ export class PersistenceService extends Service<PersistenceService> {
   recordBest(gameId: string, key: string, value: number): number {
     const current = this.best(gameId, key);
     if (current !== null && current <= value) return current;
-    const stored = this.read('best', gameId);
-    this.write('best', gameId, { ...(isRecord(stored) ? stored : {}), [key]: value });
+    this.writeEntry('best', gameId, key, value);
     return value;
   }
 
   // The reward, if obtained.
   reward(): Reward | null {
     const reward = this.read('reward', REWARD_ID);
-    return isReward(reward) ? reward : null;
+    return isReward(reward) ? reward : this._unstoredReward;
   }
 
   saveReward(achievement: Achievement): void {
-    this.write('reward', REWARD_ID, { obtained: true, achievement, date: new Date().toISOString() } satisfies Reward);
+    const reward: Reward = { obtained: true, achievement, date: new Date().toISOString() };
+    if (!this.write('reward', REWARD_ID, reward)) this._unstoredReward = reward;
   }
 
   private key(kind: Kind, gameId: string): string {
     return `${PREFIX}:${kind}:${gameId}`;
+  }
+
+  // What's kept per key under one name (e.g. a tally per difficulty), nothing if none yet.
+  private entries(kind: Kind, gameId: string): Record<string, unknown> {
+    const stored = this.read(kind, gameId);
+    return isRecord(stored) ? stored : {};
+  }
+
+  private writeEntry(kind: Kind, gameId: string, key: string, value: unknown): void {
+    this.write(kind, gameId, { ...this.entries(kind, gameId), [key]: value });
   }
 
   // The parsed value, or null when missing, unreadable or not JSON.
@@ -180,11 +178,14 @@ export class PersistenceService extends Service<PersistenceService> {
     }
   }
 
-  private write(kind: Kind, gameId: string, value: unknown): void {
+  // False when it couldn't be stored.
+  private write(kind: Kind, gameId: string, value: unknown): boolean {
     try {
       localStorage.setItem(this.key(kind, gameId), JSON.stringify(value));
+      return true;
     } catch {
       // Storage unavailable or full: the game goes on, unsaved.
+      return false;
     }
   }
 }

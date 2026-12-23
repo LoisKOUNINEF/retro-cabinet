@@ -15,13 +15,19 @@
 // Phones: the stage is the whole height under the header (game.view.scss), not .game's 65dvh.
 // These boards size themselves from --stage-height, so they get it all.
 @include mixins.respond-to(medium) {
+  // Longer messages than the cabinet's games: two lines.
+  .game--hud-drawer.bonus-game {
+    --strip-height: 2.5rem;
+    --strip-lines: 2;
+  }
+
   .bonus-game--wari,
   .bonus-game--code-breaker,
   .bonus-game--minefield,
   .bonus-game--matching-pairs,
   .bonus-game--naval-battle {
     .game__stage {
-      --stage-height: calc(100dvh - var(--header-height) - var(--gap) - 2 * var(--stage-padding));
+      --stage-height: calc(100dvh - var(--header-height) - var(--strip-height) - var(--gap) - 2 * var(--stage-padding));
     }
   }
 }

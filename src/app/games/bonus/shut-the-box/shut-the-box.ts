@@ -3,6 +3,7 @@ import type { Stat } from '../../../components/stats/stat/stat.component.js';
 import type { TallyResult } from '../../../services/persistence/persistence.service.js';
 import { applyFields, pickFields, choiceOf, isOn, onOff, type GameOption, type Random, type Settings, PICK_CODES, type KeyHint, type Snapshot } from '../../game.js';
 import { clickHint, type BonusGame, type ClickHints, type BonusGameDefinition } from '../bonus-game.js';
+import { digitFrom } from '../digit-key.js';
 import { AI_DELAY_MS } from '../turns.js';
 import { canComplete, combinations, matchChance, rollDie } from './dice.js';
 
@@ -163,7 +164,7 @@ export class ShutTheBox implements BonusGame {
   }
 
   get status(): string {
-    if (this.isOver) return `${this.result()} Press Enter or New round to play again.`;
+    if (this.isOver) return this.result();
     if (this.turn === 'ai') return `You score ${this.openSum('player')}. Your opponent's turn…`;
     switch (this.phase) {
       case 'rolling': return 'Rolling…';
@@ -188,11 +189,6 @@ export class ShutTheBox implements BonusGame {
     return `You score ${player}, your opponent ${ai}. ${verdict}`;
   }
 
-  // The player's turn, the dice landed.
-  get awaitsPlayer(): boolean {
-    return this.turn === 'player' && (this.phase === 'roll' || this.phase === 'pick');
-  }
-
   snapshot(): Snapshot {
     return pickFields(this, SAVED_FIELDS);
   }
@@ -200,7 +196,7 @@ export class ShutTheBox implements BonusGame {
   restore(snapshot: Snapshot): void {
     applyFields(this, snapshot, SAVED_FIELDS);
     if (this.shut.player.length !== this.tiles || this.shut.ai.length !== this.tiles) throw new Error("Saved tiles don't fit the box.");
-    // Saved on the player's turn; should the AI be playing (or dice rolling), it goes on.
+    // Saved while the AI plays, or dice roll: it goes on.
     this._wait = AI_DELAY_MS;
   }
 
@@ -227,9 +223,9 @@ export class ShutTheBox implements BonusGame {
   // R (or Enter/Space when waiting for a roll) rolls two dice, O one die; 1–9 and 0 (for 10) pick
   // a tile, ←/→ move the cursor, Enter or Space pick the tile under it.
   handleKey(code: string): boolean {
-    const digit = /^(?:Digit|Numpad)(\d)$/.exec(code);
-    if (digit) {
-      this.toggle(Number(digit[1]) || 10);
+    const digit = digitFrom(code);
+    if (digit !== null) {
+      this.toggle(digit || 10);
       return true;
     }
     switch (code) {

@@ -383,7 +383,7 @@ describe('Maze Chase', () => {
     const game = alone();
     game.runner = { position: { x: 1, y: 2 }, direction: UP };
     game.ghosts = [ghost('chaser', { x: 1, y: 1 }, UP), ghost('ambusher', START, LEFT)];
-    game.moveGhost = () => {};
+    game.moveGhost = () => [];
 
     stepOnce(game);
 
@@ -634,5 +634,15 @@ describe('Maze Chase', () => {
       expect(game.prize).not.toBe(null);
       expect(withPellets(mazeChaseGame.create({ prizes: 'off' }), 2).prizes).toBeFalsy();
     });
+  });
+
+  it('is caught by a chaser going past in two steps in one tick', () => {
+    const game = alone();
+    game.runner = { position: START, direction: LEFT, budget: -1000 };
+    // Chasing: in scatter time it would turn off before reaching the runner.
+    game._modeIndex = 1;
+    game.ghosts = [ghost('chaser', { x: 8, y: 15 }, RIGHT, { budget: 130 })];
+    game.tick();
+    expect(game.lives).toBe(2);
   });
 });

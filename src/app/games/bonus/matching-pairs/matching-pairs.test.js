@@ -187,4 +187,15 @@ describe('Matching Pairs', () => {
     expect(config.locked).toBe(false);
     expect(config.turningBack).toBe(false);
   });
+
+  it('moves by the columns shown, fewer on a narrow screen', () => {
+    const game = deal({ cards: 24 });
+    const layout = { columns: 4, byColumn: false };
+    game.handleKey('ArrowDown', layout);
+    expect(game.cursor).toBe(4);
+    game.handleKey('ArrowLeft', layout);
+    expect(game.cursor).toBe(4);
+    for (let i = 0; i < 9; i++) game.handleKey('ArrowDown', layout);
+    expect(game.cursor).toBe(20);
+  });
 });

@@ -28,7 +28,7 @@ describe('BonusGameView (Peg Solitaire)', () => {
 
   it('plays a jump with two clicks', () => {
     open();
-    expect(view.documentTitle()).toBe('Peg Solitaire');
+    expect($('h1').textContent).toBe('Peg Solitaire');
     expect($$('.peg-solitaire__hole').length).toBe(33);
     expect(status()).toBe('Pick a peg to jump.');
     hole(10).click();

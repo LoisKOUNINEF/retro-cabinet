@@ -521,4 +521,21 @@ describe('Frog Crossing', () => {
       expect(copy.snapshot()).toEqual(game.snapshot());
     });
   });
+
+  it('has the log snake on both parts of a log that crosses the edge', () => {
+    const game = newGame({ firstLevel: 3 });
+    const row5 = lane(5);
+    const parts = () => game.laneRects(row5).filter(({ index }) => index === 1).map(({ rect }) => rect);
+    while (parts().length < 2) game.offsets[row5] += 1;
+    game.offsets[row5] += 50;
+    expect(parts().length).toBe(2);
+    game.logSnake = { object: 1, along: 20, direction: 1 };
+    const heads = game.snakeRects.filter(({ head }) => head.y === 5 * TILE).map(({ head }) => head);
+    expect(heads.map(({ x }) => x)).toEqual(parts().map(({ x }) => x + 20 + TILE));
+
+    const shown = heads.find(({ x }) => x >= 0 && x < WIDTH - TILE);
+    game.frog = { x: shown.x, row: 5, facing: 'up' };
+    game.tick(1);
+    expect(game.lives).toBe(2);
+  });
 });

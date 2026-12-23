@@ -1,5 +1,4 @@
-import { pick, type Random } from '../../game.js';
-import type { Difficulty } from '../turns.js';
+import { pick, type Random, type Difficulty } from '../../game.js';
 import { GRID, around, shipCells, sideNeighbours, type Ship, type Shot } from './fleet.js';
 
 // What the AI knows of the player's waters: its own shots, the ships it sank (they are announced),

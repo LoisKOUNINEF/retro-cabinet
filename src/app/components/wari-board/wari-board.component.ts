@@ -64,9 +64,4 @@ export class WariBoardComponent extends UpdatableComponent<WariBoardConfig> {
       keepBy: (_pit: WariPit, index: number) => index,
     });
   }
-
-  // A pit sown is disabled: the focus goes on to the first pit left to sow.
-  protected override fallbackFocus(): HTMLElement | null {
-    return this.element.querySelector<HTMLElement>('.wari__pit-button:not(:disabled)');
-  }
 }

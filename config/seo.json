@@ -7,6 +7,120 @@
       "title": "Retro Cabinet",
       "description": "A retro platform of classic-style arcade and board games.",
       "ogImage": "/assets/images/og-images/og-cover.jpg"
+    },
+    {
+      "path": "/games/falling-blocks",
+      "title": "Falling Blocks - Retro Cabinet",
+      "description": "Stack the falling blocks and complete rows before the pile reaches the top. Play it free in your browser.",
+      "ogImage": "/assets/images/og-images/og-cover.jpg"
+    },
+    {
+      "path": "/games/maze-chase",
+      "title": "Maze Chase - Retro Cabinet",
+      "description": "Eat every pellet in the maze without being caught by the ghosts. Play it free in your browser.",
+      "ogImage": "/assets/images/og-images/og-cover.jpg"
+    },
+    {
+      "path": "/games/alien-attack",
+      "title": "Alien Attack - Retro Cabinet",
+      "description": "Shoot down the marching aliens before they land. Play it free in your browser.",
+      "ogImage": "/assets/images/og-images/og-cover.jpg"
+    },
+    {
+      "path": "/games/snake",
+      "title": "Snake - Retro Cabinet",
+      "description": "Eat apples and grow as long as you can without hitting a wall or yourself. Play it free in your browser.",
+      "ogImage": "/assets/images/og-images/og-cover.jpg"
+    },
+    {
+      "path": "/games/brick-breaker",
+      "title": "Brick Breaker - Retro Cabinet",
+      "description": "Bounce the ball off your paddle to break every brick. Play it free in your browser.",
+      "ogImage": "/assets/images/og-images/og-cover.jpg"
+    },
+    {
+      "path": "/games/space-rocks",
+      "title": "Space Rocks - Retro Cabinet",
+      "description": "Steer your ship and blast the drifting rocks into pieces. Play it free in your browser.",
+      "ogImage": "/assets/images/og-images/og-cover.jpg"
+    },
+    {
+      "path": "/games/jewel-drop",
+      "title": "Jewel Drop - Retro Cabinet",
+      "description": "Line up three or more jewels of a colour and set off cascades. Play it free in your browser.",
+      "ogImage": "/assets/images/og-images/og-cover.jpg"
+    },
+    {
+      "path": "/games/frog-crossing",
+      "title": "Frog Crossing - Retro Cabinet",
+      "description": "Bring your frogs home across the busy road and the river. Play it free in your browser.",
+      "ogImage": "/assets/images/og-images/og-cover.jpg"
+    },
+    {
+      "path": "/games/table-tennis",
+      "title": "Table Tennis - Retro Cabinet",
+      "description": "Beat the computer in a classic paddle game: first to 11 points wins. Play it free in your browser.",
+      "ogImage": "/assets/images/og-images/og-cover.jpg"
+    },
+    {
+      "path": "/bonus",
+      "title": "Bonus Games - Retro Cabinet",
+      "description": "Nine more classic board, puzzle and reflex games from the Retro Cabinet. Play them free in your browser.",
+      "ogImage": "/assets/images/og-images/og-cover.jpg"
+    },
+    {
+      "path": "/bonus/match-four",
+      "title": "Match Four - Retro Cabinet",
+      "description": "Drop your discs and line up four before your opponent does. Play it free in your browser.",
+      "ogImage": "/assets/images/og-images/og-cover.jpg"
+    },
+    {
+      "path": "/bonus/dots-and-boxes",
+      "title": "Dots and Boxes - Retro Cabinet",
+      "description": "Draw lines, close boxes and claim more of them than your opponent. Play it free in your browser.",
+      "ogImage": "/assets/images/og-images/og-cover.jpg"
+    },
+    {
+      "path": "/bonus/wari",
+      "title": "Wari - Retro Cabinet",
+      "description": "Sow and capture seeds in this classic mancala game against the computer. Play it free in your browser.",
+      "ogImage": "/assets/images/og-images/og-cover.jpg"
+    },
+    {
+      "path": "/bonus/minefield",
+      "title": "Minefield - Retro Cabinet",
+      "description": "Open every safe cell and flag the mines without setting one off. Play it free in your browser.",
+      "ogImage": "/assets/images/og-images/og-cover.jpg"
+    },
+    {
+      "path": "/bonus/peg-solitaire",
+      "title": "Peg Solitaire - Retro Cabinet",
+      "description": "Jump the pegs off the board until only one is left. Play it free in your browser.",
+      "ogImage": "/assets/images/og-images/og-cover.jpg"
+    },
+    {
+      "path": "/bonus/code-breaker",
+      "title": "Code Breaker - Retro Cabinet",
+      "description": "Find the secret colour code before you run out of tries. Play it free in your browser.",
+      "ogImage": "/assets/images/og-images/og-cover.jpg"
+    },
+    {
+      "path": "/bonus/naval-battle",
+      "title": "Naval Battle - Retro Cabinet",
+      "description": "Place your fleet, then sink the enemy ships before they sink yours. Play it free in your browser.",
+      "ogImage": "/assets/images/og-images/og-cover.jpg"
+    },
+    {
+      "path": "/bonus/alien-smash",
+      "title": "Alien Smash - Retro Cabinet",
+      "description": "Smash as many aliens as you can before the time runs out. Play it free in your browser.",
+      "ogImage": "/assets/images/og-images/og-cover.jpg"
+    },
+    {
+      "path": "/bonus/matching-pairs",
+      "title": "Matching Pairs - Retro Cabinet",
+      "description": "Turn over the cards and find every pair from memory. Play it free in your browser.",
+      "ogImage": "/assets/images/og-images/og-cover.jpg"
     }
   ]
 }

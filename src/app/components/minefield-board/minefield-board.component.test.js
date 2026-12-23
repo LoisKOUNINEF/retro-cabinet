@@ -98,4 +98,10 @@ describe('MinefieldBoardComponent', () => {
     cell(0).click();
     expect(picks).toEqual([[0, 'flag']]);
   });
+
+  it('tells how its cells are laid out, or nothing without styles', () => {
+    expect(board.layout()).toBe(undefined);
+    Object.assign($('.minefield__grid').style, { display: 'grid', gridTemplateColumns: '10px 10px', gridAutoFlow: 'column' });
+    expect(board.layout()).toEqual({ columns: 2, byColumn: true });
+  });
 });

@@ -16,10 +16,6 @@ export class BonusView extends View {
     super({ template, viewName: 'bonus' });
   }
 
-  override documentTitle(): string {
-    return 'Bonus Games';
-  }
-
   override onEnter(): void {
     discoverBonus();
   }

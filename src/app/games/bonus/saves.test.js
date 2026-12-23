@@ -46,9 +46,12 @@ const MOVES = {
   },
 };
 
-// Ticks until the round waits for the player again (the opponent answered, the dice landed…).
+// The opponent is to play, cards to turn back…
+const isWaiting = (game) => game.nextTickIn() !== null;
+
+// Ticks until the round waits for the player again. Minefield's clock never stops: it just runs a little.
 const settle = (game) => {
-  for (let i = 0; i < 1000 && !game.isOver && game.awaitsPlayer === false; i++) game.tick(game.nextTickIn() ?? 0);
+  for (let i = 0; i < 200 && isWaiting(game); i++) game.tick(game.nextTickIn());
 };
 
 const DEFINITIONS = [matchFourGame, noughtsCrossesGame, dotsAndBoxesGame, wariGame, minefieldGame, codeBreakerGame, matchingPairsGame, navalBattleGame, shutTheBoxGame, pegSolitaireGame];
@@ -81,10 +84,8 @@ describe('Saved bonus rounds', () => {
       const game = create(definition);
       MOVES[definition.id](game);
       settle(game);
-      expect(game.awaitsPlayer).toBe(true);
       const copy = roundTrip(definition, game);
       expect(copy.status).toBe(game.status);
-      expect(copy.awaitsPlayer).toBe(true);
       expect(copy.nextTickIn()).toBe(game.nextTickIn());
     });
   });
@@ -97,13 +98,15 @@ describe('Saved bonus rounds', () => {
     roundTrip(alienSmashGame, game);
   });
 
-  it("don't wait for the player while the opponent is to play, then do once it has", () => {
-    OPPONENTS.forEach(([definition, settings]) => {
+  it('go on when saved during a wait: the opponent plays, the cards turn back', () => {
+    [...OPPONENTS, [matchingPairsGame, {}]].forEach(([definition, settings]) => {
       const game = create(definition, settings);
       MOVES[definition.id](game);
-      expect(game.awaitsPlayer).toBe(false);
-      settle(game);
-      expect(game.awaitsPlayer).toBe(true);
+      expect(isWaiting(game)).toBe(true);
+      const copy = roundTrip(definition, game);
+      expect(isWaiting(copy)).toBe(true);
+      settle(copy);
+      expect(isWaiting(copy)).toBe(false);
     });
   });
 
@@ -113,7 +116,7 @@ describe('Saved bonus rounds', () => {
     settle(game);
     const copy = roundTrip(matchFourGame, game);
     copy.select(2);
-    expect(copy.awaitsPlayer).toBe(false);
+    expect(isWaiting(copy)).toBe(true);
     settle(copy);
     expect(copy.game.board.filter((disc) => disc !== null).length).toBe(4);
   });

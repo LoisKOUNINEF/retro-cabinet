@@ -60,11 +60,21 @@ describe('MatchFourBoardComponent', () => {
     const discs = empty();
     for (let row = 0; row < 6; row++) discs[cellIndex(row, 1)] = row % 2 ? 'red' : 'yellow';
     board.update(config({ board: discs }));
-    expect(column(1).disabled).toBe(true);
+    expect(column(1).getAttribute('aria-disabled')).toBe('true');
     expect(column(1).getAttribute('aria-label')).toContain('full');
-    expect(column(2).disabled).toBe(false);
+    expect(column(2).getAttribute('aria-disabled')).toBe('false');
 
     board.update(config({ board: discs, locked: true }));
-    expect($$('.m4-board__column').every((button) => button.disabled)).toBeTruthy();
+    expect($$('.m4-board__column').every((button) => button.getAttribute('aria-disabled') === 'true')).toBeTruthy();
+  });
+
+  it('lets a disc fall once, not again when the cursor passes over it', () => {
+    const cells = empty();
+    cells[cellIndex(5, 2)] = 'red';
+    const dropped = () => $$('[class*="m4-board__cell--dropped"]').length;
+    board.update(config({ board: cells, lastCell: cellIndex(5, 2) }));
+    expect(dropped()).toBe(1);
+    board.update(config({ board: cells, lastCell: cellIndex(5, 2), cursor: 2 }));
+    expect(dropped()).toBe(0);
   });
 });

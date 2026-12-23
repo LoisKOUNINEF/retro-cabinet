@@ -1,6 +1,8 @@
 import { html } from '../../../core/index.js';
 import { FACES } from '../../games/bonus/matching-pairs/faces.js';
 import type { CardState } from '../../games/bonus/matching-pairs/matching-pairs.js';
+import type { GridLayout } from '../../games/bonus/grid.js';
+import { gridLayoutOf } from '../grid-layout.js';
 import { UpdatableComponent } from '../updatable-component.js';
 import { MatchingPairsCardComponent, type MatchingPairsCardItem } from './matching-pairs-card/matching-pairs-card.component.js';
 
@@ -38,6 +40,11 @@ export class MatchingPairsBoardComponent extends UpdatableComponent<MatchingPair
 
   // The cards' states at the last render, to tell which ones just turned; null before the deal.
   private _lastStates: CardState[] | null = null;
+
+  // On narrow or portrait screens the styles lay the cells out differently: the arrow keys follow.
+  layout(): GridLayout | undefined {
+    return gridLayoutOf(this.element.querySelector('.matching-pairs-board'));
+  }
 
   override registerChildren(): Nutin.ComponentConfig[] {
     const { cards, cursor, turningBack, locked } = this.config;

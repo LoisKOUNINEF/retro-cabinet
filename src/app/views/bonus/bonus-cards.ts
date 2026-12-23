@@ -4,11 +4,8 @@ import { ICONS } from '../../games/icons.js';
 import { BONUS_GAMES, bonusGamePath } from '../../games/bonus/registry.js';
 
 // The hub's games, in the bonus registry's order.
-// A short card title where the full one would wrap onto a third line.
-const cardTitle = (game: { title: string; cardTitle?: string }) => game.cardTitle ?? game.title;
-
 export const BONUS_CARDS: GameCard[] = BONUS_GAMES.map((game) => ({
-  title: cardTitle(game),
+  title: game.title,
   path: bonusGamePath(game.id),
   icon: [...game.icon],
 }));

@@ -1,5 +1,5 @@
-import { pick, type GameOption, type Random } from '../../game.js';
-import { DIFFICULTY_OPTION, FIRST_OPTION, MISTAKE_CHANCE, type Difficulty } from '../turns.js';
+import { pick, type GameOption, type Random, DIFFICULTY_OPTION, type Difficulty } from '../../game.js';
+import { FIRST_OPTION, MISTAKE_CHANCE } from '../turns.js';
 import { legalMoves, other, play, resultOf, type WariState } from './rules.js';
 
 export const WARI_OPTIONS: GameOption[] = [DIFFICULTY_OPTION, FIRST_OPTION];

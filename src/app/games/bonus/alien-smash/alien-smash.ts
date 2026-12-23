@@ -1,8 +1,10 @@
 import { AlienSmashBoardComponent, type AlienSmashBoardConfig } from '../../../components/alien-smash-board/alien-smash-board.component.js';
 import type { Stat } from '../../../components/stats/stat/stat.component.js';
-import { ARROW_DIRECTIONS, applyFields, pickFields, choiceOf, levelSpeed, pick, type GameOption, type Random, type Settings, ARROW_CODES, type KeyHint, type Snapshot } from '../../game.js';
+import { applyFields, pickFields, choiceOf, levelSpeed, pick, type GameOption, type Random, type Settings, ARROW_CODES, type KeyHint, type Snapshot } from '../../game.js';
 import type { AlienType } from '../../alien-attack/sprites.js';
-import { clickHint, type BonusGame, type BonusGameDefinition } from '../bonus-game.js';
+import { clickHint, type BonusGame, type BonusGameDefinition, type DeviceText } from '../bonus-game.js';
+import { arrowTarget } from '../grid.js';
+import { digitFrom } from '../digit-key.js';
 
 export const TIME_OPTION: GameOption<'15' | '30' | '60'> = {
   key: 'time',
@@ -104,9 +106,9 @@ export class AlienSmash implements BonusGame {
     return this.timeLeft <= 0;
   }
 
-  get status(): string {
+  get status(): string | DeviceText {
     if (this.isOver) return `Time's up! ${this.score} points.`;
-    return 'Smash the aliens! Keys 1 to 9 hit the holes, as on a numpad.';
+    return { mouse: 'Smash the aliens! Keys 1 to 9 hit the holes, as on a numpad.', touch: 'Smash the aliens!' };
   }
 
   // How long an alien stays up at the current level.
@@ -164,20 +166,18 @@ export class AlienSmash implements BonusGame {
 
   // 1–9 smash their hole (numpad layout), arrows aim, Enter smashes the aimed hole.
   handleKey(code: string): boolean {
-    const digit = /^(?:Digit|Numpad)([1-9])$/.exec(code);
+    const digit = digitFrom(code);
     if (digit) {
-      this.select(HOLE_KEYS.indexOf(Number(digit[1])));
+      this.select(HOLE_KEYS.indexOf(digit));
       return true;
     }
     if (code === 'Enter') {
       this.select(this.cursor);
       return true;
     }
-    const direction = ARROW_DIRECTIONS[code];
-    if (!direction) return false;
-    const column = Math.min(Math.max((this.cursor % COLUMNS) + direction.x, 0), COLUMNS - 1);
-    const row = Math.min(Math.max(Math.floor(this.cursor / COLUMNS) + direction.y, 0), HOLES / COLUMNS - 1);
-    this.cursor = row * COLUMNS + column;
+    const target = arrowTarget(code, this.cursor, HOLES, { columns: COLUMNS });
+    if (target === null) return false;
+    this.cursor = target;
     return true;
   }
 

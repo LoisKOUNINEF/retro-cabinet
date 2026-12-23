@@ -106,7 +106,6 @@ describe('GameView', () => {
     view.render();
 
     expect($('h1').textContent).toBe('Snake');
-    expect(view.documentTitle()).toBe('Snake');
     expect($$('.game-board__cell').length).toBe(21 * 21);
     expect(snakeCell(10, 10).className).toContain('game-board__cell--snake-head-right');
     expect($('[data-stat="score"]').textContent).toBe('0');
@@ -339,7 +338,7 @@ describe('GameView', () => {
     view.render();
     view.onEnter();
 
-    expect($('.game__status').textContent).toBe('press Space to resume');
+    expect($('.game__status').textContent).toBe('Press Space to resume');
     expect($('.game__new').hidden).toBeFalsy();
     expect(snakeCell(11, 10).className).toContain('snake-head-right');
 
@@ -482,7 +481,7 @@ describe('GameView', () => {
     view = new GameView({ ...definition, options: [levelOption, onOff('extra', 'Extra')] });
     view.render();
 
-    expect($('.game__status').textContent).toBe('press Space to resume');
+    expect($('.game__status').textContent).toBe('Press Space to resume');
     expect(localStorage.getItem(SNAKE_SAVE)).not.toBe(null);
   });
 
@@ -1507,5 +1506,44 @@ describe('GameView', () => {
     expect(keydown('ArrowDown', { repeat: true })).toBe(true);
     expect(keydown('ArrowDown')).toBe(false);
     expect(keydown('ArrowDown', { repeat: true })).toBe(false);
+  });
+
+  it('shows the status and the score in the strip under the header', () => {
+    const game = openSnake();
+    expect($('.game__header + * .status-strip__status').textContent).toBe('Press Space to start');
+    press('Space');
+    game.score = 30;
+    view.update();
+    expect($('.status-strip__status').textContent).toBe($('.game__status').textContent);
+    expect($('.status-strip__score').textContent).toBe('Score 30');
+  });
+
+  // A prerendered page is rendered but never entered: the styles hide its game, which isn't the player's.
+  it('shows its game once entered, and still after a re-render', () => {
+    view = new GameView(definitionOf(new Snake({ random: () => 0 })));
+    view.render();
+    const isLive = () => view.getElement().matches('.game-view--live');
+    expect(isLive()).toBe(false);
+    view.onEnter();
+    expect(isLive()).toBe(true);
+    view.render();
+    expect(isLive()).toBe(true);
+  });
+
+  it('stops highlighting the last score once another game starts', () => {
+    const lastGame = () => {
+      const game = view._game;
+      if (!view._loop.isRunning) press('Space');
+      game.score = 50;
+      game.isOver = true;
+      view.update();
+      expect($$('.score-table__row--new').length).toBe(1);
+    };
+    view = new GameView(definitionOf(new Snake({ random: () => 0 })));
+    view.render();
+    view.onEnter();
+    lastGame();
+    press('Space');
+    expect($$('.score-table__row--new').length).toBe(0);
   });
 });

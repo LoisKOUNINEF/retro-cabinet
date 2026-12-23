@@ -3,6 +3,7 @@ import type { Stat } from '../../../components/stats/stat/stat.component.js';
 import type { TallyResult } from '../../../services/persistence/persistence.service.js';
 import { applyFields, pickFields, choiceOf, shuffle, type GameOption, type Random, type Settings, ARROW_CODES, PICK_CODES, type KeyHint, type Snapshot } from '../../game.js';
 import { clickHint, type BonusGame, type BonusGameDefinition } from '../bonus-game.js';
+import { arrowTarget, type GridLayout } from '../grid.js';
 import { FACES } from './faces.js';
 
 export const CARDS_OPTION: GameOption<'12' | '16' | '20' | '24'> = {
@@ -62,7 +63,6 @@ export interface MatchingPairsOptions {
   random: Random;
 }
 
-// Saved after each pick, once no mismatched pair is about to turn back.
 const SAVED_FIELDS = ['cards', 'cursor', 'misses', 'pairsFound', '_turned'];
 
 // A round of Matching Pairs: turn two cards, keep them if they match, find every pair before
@@ -121,17 +121,11 @@ export class MatchingPairs implements BonusGame {
   }
 
   get status(): string {
-    const again = ' Press Enter or New round to play again.';
     const outcome = this.outcome;
-    if (outcome === 'wins') return `You found every pair, with ${this.misses} ${this.misses === 1 ? 'miss' : 'misses'}!${again}`;
-    if (outcome === 'losses') return `Out of tries.${again}`;
+    if (outcome === 'wins') return `You found every pair, with ${this.misses} ${this.misses === 1 ? 'miss' : 'misses'}!`;
+    if (outcome === 'losses') return 'Out of tries.';
     if (this.turningBack) return this.revealMs === null ? 'No match. Pick any card to turn them back.' : 'No match.';
     return this._turned.length === 1 ? 'Find its pair.' : 'Find the pairs.';
-  }
-
-  // No mismatched pair waiting to turn back on its own (one left up until the next pick counts).
-  get awaitsPlayer(): boolean {
-    return this._hideIn === null;
   }
 
   snapshot(): Snapshot {
@@ -171,21 +165,15 @@ export class MatchingPairs implements BonusGame {
   }
 
   // Arrows move the cursor across the grid, Enter or Space turns its card.
-  handleKey(code: string): boolean {
+  handleKey(code: string, layout: GridLayout = { columns: this.columns }): boolean {
     if (code === 'Enter' || code === 'Space') {
       this.select(this.cursor);
       return true;
     }
-    const row = Math.floor(this.cursor / this.columns);
-    const column = this.cursor % this.columns;
-    const rows = this.cards.length / this.columns;
-    switch (code) {
-      case 'ArrowLeft': this.cursor -= column > 0 ? 1 : 0; return true;
-      case 'ArrowRight': this.cursor += column < this.columns - 1 ? 1 : 0; return true;
-      case 'ArrowUp': this.cursor -= row > 0 ? this.columns : 0; return true;
-      case 'ArrowDown': this.cursor += row < rows - 1 ? this.columns : 0; return true;
-      default: return false;
-    }
+    const target = arrowTarget(code, this.cursor, this.cards.length, layout);
+    if (target === null) return false;
+    this.cursor = target;
+    return true;
   }
 
   stats(): Stat[] {

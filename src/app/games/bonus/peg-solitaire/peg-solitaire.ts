@@ -88,7 +88,7 @@ export class PegSolitaire implements BonusGame {
   }
 
   get status(): string {
-    if (this.isOver) return `${this.result()} Press Enter or New round to play again.`;
+    if (this.isOver) return this.result();
     return this.selected === null ? 'Pick a peg to jump.' : 'Jump to a highlighted hole.';
   }
 
@@ -115,9 +115,6 @@ export class PegSolitaire implements BonusGame {
       || this.targets.some((jump) => jump.to === index)
       || jumps(this.layout, this.pegs, index).length > 0;
   }
-
-  // Nothing ever runs on its own: the round waits for the player.
-  readonly awaitsPlayer = true;
 
   snapshot(): Snapshot {
     return pickFields(this, SAVED_FIELDS);

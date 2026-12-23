@@ -30,7 +30,7 @@ describe('BonusGameView (Code Breaker)', () => {
 
   it('cracks the code with the mouse, tallying the win and the fewest guesses', () => {
     open();
-    expect(view.documentTitle()).toBe('Code Breaker');
+    expect($('h1').textContent).toBe('Code Breaker');
     expect(status()).toBe('Guess 1 of 10: colours may repeat.');
 
     [1, 1, 1, 1].forEach((i) => colour(i).click());

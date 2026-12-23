@@ -1,7 +1,8 @@
 import {
-  applyFields, cryptoRandom, FIRE_KEYS, isFireKey, isOn, levelFrom, levelOption, levelSpeed, onOff, pick, pickFields,
-  type GridGame, type GameDefinition, type Grid, type KeyHint, type MouseButton, type MouseWheel, type Random, type Snapshot, type TouchLayout,
+  clamp, applyFields, cryptoRandom, FIRE_KEYS, isFireKey, isOn, levelFrom, levelOption, levelSpeed, onOff, pick, pickFields,
+  type GridGame, type GameDefinition, type Grid, type KeyHint, type MouseButton, type MouseWheel, type Random, type Snapshot,
 } from '../game.js';
+import { DROP_REPEAT, fallingTouch, keyOfButton, keyOfWheel } from '../falling-controls.js';
 
 const WIDTH = 6;
 const HEIGHT = 13;
@@ -41,9 +42,6 @@ const SAVED_FIELDS = [
   'board', 'piece', 'next', 'phase', 'matched', 'chain', 'shatterRow', 'jewels', 'score', 'level', 'isOver',
 ];
 
-// A held move or drop repeats this often: the D-pad's, and the mouse's right button.
-const REPEAT_MS = 120;
-
 export class JewelDrop implements GridGame {
   get rules(): string[] {
     return [
@@ -60,19 +58,13 @@ export class JewelDrop implements GridGame {
   readonly title = 'Jewel Drop';
   readonly width = WIDTH;
   readonly height = HEIGHT;
-  // As in Falling Blocks: the D-pad moves and drops, the button cycles the jewels.
-  readonly touch: TouchLayout = {
-    directions: ['left', 'right', 'down'],
-    repeatMs: REPEAT_MS,
-    action: { label: 'Cycle', code: 'ArrowUp', onPad: true },
-  };
+  readonly touch = fallingTouch('Cycle');
   readonly keyHints: KeyHint[] = [
     { action: 'Move', codes: ['ArrowLeft', 'ArrowRight', 'ArrowDown'] },
     { action: 'Cycle', codes: ['ArrowUp', ...FIRE_KEYS] },
   ];
   readonly mouseHint = 'Mouse: move, left click or wheel up to cycle, right click or wheel down to drop';
-  // Held, the right button keeps dropping, as ↓ does.
-  readonly mouseRepeat = { button: 'right' as const, ms: REPEAT_MS };
+  readonly mouseRepeat = DROP_REPEAT;
 
   score = 0;
   level = 1;
@@ -150,20 +142,18 @@ export class JewelDrop implements GridGame {
   // so it stops at a wall or a stack rather than jumping across.
   handleMouseMove(x: number): void {
     if (this.isOver || this.phase !== 'falling') return;
-    const target = Math.min(Math.max(Math.floor(x), 0), WIDTH - 1);
+    const target = clamp(Math.floor(x), 0, WIDTH - 1);
     const dx = Math.sign(target - this.piece.x);
     while (this.piece.x !== target && this.fits(this.piece.x + dx, this.piece.y)) this.piece.x += dx;
   }
 
-  // Left click cycles, as ↑ does; right click drops a row, as ↓ does.
   handleMouseDown(button: MouseButton): void {
-    if (button === 'middle') return;
-    this.handleKey(button === 'left' ? 'ArrowUp' : 'ArrowDown');
+    const key = keyOfButton(button);
+    if (key) this.handleKey(key);
   }
 
-  // Wheel up cycles, as a left click does; wheel down drops a row, as a right click does.
   handleMouseWheel(direction: MouseWheel): void {
-    this.handleKey(direction === 'up' ? 'ArrowUp' : 'ArrowDown');
+    this.handleKey(keyOfWheel(direction));
   }
 
   cells(): Grid {

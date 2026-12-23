@@ -60,7 +60,7 @@ describe('WariBoardComponent', () => {
   it('shows a move under way: pits locked, the last seed sown and the pits about to be taken', () => {
     const pits = [0, 5, 5, 5, 5, 1, 2, 3, 15, 4, 4, 4];
     board.update(config({ pits, legal: Array(6).fill(false), lastSown: 7, capturing: [7, 6] }));
-    expect($$('.wari__pit-button').every((button) => button.disabled)).toBeTruthy();
+    expect($$('.wari__pit-button').every((button) => button.getAttribute('aria-disabled') === 'true')).toBeTruthy();
     expect(pit(5).getAttribute('aria-label')).toBe('Pit 6: 1 seed');
     // The opponent's row from its left, on the player's right: pit 11 first.
     const opponent = $$('.wari__row--ai .wari__pit');

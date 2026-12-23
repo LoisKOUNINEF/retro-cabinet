@@ -16,6 +16,8 @@ export interface NavalBattleCell {
   last: boolean;
   // Under the keyboard cursor.
   cursor: boolean;
+  // On the grid being played: the other one's cells can't be focused.
+  active: boolean;
   disabled: boolean;
   label: string;
   // What a click does: place (or pick up) a ship, or fire.

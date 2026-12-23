@@ -2,17 +2,20 @@ import { View, html, nutinIf } from '../../../core/index.js';
 import { GameBoardComponent } from '../../components/game-board/game-board.component.js';
 import { GameCanvasComponent } from '../../components/game-canvas/game-canvas.component.js';
 import { GameOptionsComponent, type GameOptionsConfig } from '../../components/game-options/game-options.component.js';
-import { ScoreTableComponent } from '../../components/score-table/score-table.component.js';
+import { ScoreTableComponent, type ScoreTableConfig } from '../../components/score-table/score-table.component.js';
 import { PlayControlsComponent, type PlayState } from '../../components/play-controls/play-controls.component.js';
 import { PlayToggleComponent } from '../../components/play-toggle/play-toggle.component.js';
+import { StatusStripComponent, type StatusStripConfig } from '../../components/status-strip/status-strip.component.js';
 import { StatsComponent, type StatsConfig } from '../../components/stats/stats.component.js';
 import { isTouchDevice } from '../../components/touch-controls/stick.js';
 import { TouchControlsComponent } from '../../components/touch-controls/touch-controls.component.js';
 import { GameLoop } from '../../games/game-loop.js';
 import { isPageKey } from '../keyboard.js';
+import { pausedText, playAction, readyText, toggleLabel } from '../play-texts.js';
+import { SavedGameSlot } from '../saved-game.js';
 import type { MouseHandlers } from '../../components/mouse.js';
-import { ARROW_CODES, DEFAULT_TOUCH, SAVE_VERSION, cryptoRandom, isFireKey, pick, type Game, type GameDefinition, type GameOption, type Grid, type MouseButton, type MouseWheel, type Settings } from '../../games/game.js';
-import { PersistenceService, validSettings } from '../../services/persistence/persistence.service.js';
+import { ARROW_CODES, DEFAULT_TOUCH, cryptoRandom, isFireKey, pick, type Game, type GameDefinition, type GameOption, type Grid, type MouseButton, type MouseWheel, type Settings } from '../../games/game.js';
+import { PersistenceService } from '../../services/persistence/persistence.service.js';
 import { GAMES, gamePath, type GameId } from '../../games/registry.js';
 import { createGamesMenu } from '../../components/games-menu/games-menu.js';
 import { HudDrawer } from './hud-drawer.js';
@@ -34,13 +37,15 @@ const WHEEL_STEP_MS = 60;
 export class GameView extends View {
   private _game: Game;
   private _loop: GameLoop;
-  private _settings: Settings = {};
+  private _settings: Settings;
+  private readonly _saved: SavedGameSlot<Game>;
   private readonly _storage = PersistenceService.getInstance();
   private _board: GameBoardComponent | null = null;
   private _canvas: GameCanvasComponent | null = null;
   private _preview: GameBoardComponent | null = null;
   private _scores: ScoreTableComponent | null = null;
   private _play: PlayControlsComponent | null = null;
+  private _strip: StatusStripComponent | null = null;
   private _stats: StatsComponent | null = null;
   private _options: GameOptionsComponent | null = null;
   private _touch: TouchControlsComponent | null = null;
@@ -110,7 +115,12 @@ export class GameView extends View {
 
   constructor(private readonly _definition: GameDefinition) {
     super({ viewName: _definition.id });
-    this._game = this.openGame();
+    this._saved = new SavedGameSlot(_definition.id, _definition, (settings) => _definition.create(settings));
+    const { game, settings, isResumed } = this._saved.open();
+    this._game = game;
+    this._settings = settings;
+    this._started = isResumed;
+    this._restored = isResumed;
     this._loop = new GameLoop(this._game, () => this.update());
   }
 
@@ -135,6 +145,10 @@ export class GameView extends View {
         newGame: () => this.startNewGame(),
       }, { rules: this._game.rules, keyHints: this._game.keyHints, mouseHint: this._game.mouseHint }),
     }, {
+      selector: 'status-strip',
+      keep: 'status-strip',
+      factory: (el) => this._strip = new StatusStripComponent(el, this.stripConfig()),
+    }, {
       selector: 'play-toggle',
       keep: 'play-toggle',
       factory: (el) => this._playToggle = new PlayToggleComponent(el, { running: this._loop.isRunning }, () => this.togglePlay()),
@@ -149,7 +163,7 @@ export class GameView extends View {
     }, {
       selector: 'scores',
       keep: 'scores',
-      factory: (el) => this._scores = new ScoreTableComponent(el, { entries: this._storage.scores(this._definition.id), highlight: null, showLevel: this.showsLevel }),
+      factory: (el) => this._scores = new ScoreTableComponent(el, this.scoresConfig()),
     }, {
       selector: 'touch',
       // A new layout (an option changed it, e.g. auto-fire) needs new controls.
@@ -170,6 +184,8 @@ export class GameView extends View {
   }
 
   override onEnter(): void {
+    // Never reached while prerendering (game.view.scss).
+    this.element.classList.add('game-view--live');
     document.addEventListener('keydown', this._onKeydown);
     document.addEventListener('keyup', this._onKeyup);
     document.addEventListener('visibilitychange', this._onBlur);
@@ -186,10 +202,6 @@ export class GameView extends View {
     window.removeEventListener('blur', this._onBlur);
     window.removeEventListener('pagehide', this._onBlur);
     this._hud.unlisten();
-  }
-
-  override documentTitle(): string {
-    return this._game.title;
   }
 
   protected override generateTemplate(): Nutin.Template {
@@ -236,34 +248,6 @@ export class GameView extends View {
     this.pause();
     this.update();
     this._hud.open();
-  }
-
-  // The saved game if there is a usable one, else a new game with the remembered options.
-  private openGame(): Game {
-    const { id } = this._definition;
-    const options = this.options;
-    const save = this._storage.savedGame(id, this.saveVersion);
-    if (save) {
-      try {
-        // Settings no longer valid (an option or choice removed): the state may not fit either.
-        // An option added since the save takes its default.
-        const settings = validSettings(save.settings, options);
-        const outdated = options.some(({ key }) => key in save.settings && settings[key] !== save.settings[key]);
-        if (outdated) throw new Error(`${id}'s saved options are outdated.`);
-        const game = this._definition.create(settings);
-        if (!game.restore) throw new Error(`${id} can't restore a save.`);
-        game.restore(save.state);
-        this._settings = settings;
-        this._started = true;
-        this._restored = true;
-        return game;
-      } catch {
-        // Corrupt or outdated save: start over.
-        this._storage.deleteSave(id);
-      }
-    }
-    this._settings = this._storage.settings(id, options);
-    return this._definition.create(this._settings);
   }
 
   private readonly _onKeydown = (event: KeyboardEvent): void => {
@@ -361,13 +345,7 @@ export class GameView extends View {
   }
 
   private save(): void {
-    if (!this._started || this._game.isOver || !this._game.snapshot) return;
-    this._storage.saveGame(this._definition.id, {
-      version: this.saveVersion,
-      settings: this._settings,
-      state: this._game.snapshot(),
-      savedAt: new Date().toISOString(),
-    });
+    if (this._started) this._saved.save(this._game, this._settings);
   }
 
   // One function for the options box, so its config stays the same between ticks.
@@ -382,7 +360,7 @@ export class GameView extends View {
     this._loop.pause();
     this._game.releaseKeys?.();
     this.stopMouseRepeat();
-    this._storage.deleteSave(this._definition.id);
+    this._saved.drop();
     this._game = this._definition.create(this._settings);
     this._loop = new GameLoop(this._game, () => this.update());
     this._started = false;
@@ -390,6 +368,7 @@ export class GameView extends View {
     this._finished = false;
     this._rank = null;
     this.render();
+    this.updateScores();
   }
 
   private togglePlay(): void {
@@ -397,6 +376,7 @@ export class GameView extends View {
       this._game.reset();
       this._finished = false;
       this._rank = null;
+      this.updateScores();
     }
     this._started = true;
     this._restored = false;
@@ -414,13 +394,13 @@ export class GameView extends View {
   private finish(): void {
     const { id } = this._definition;
     this._finished = true;
-    this._storage.deleteSave(id);
+    this._saved.drop();
     this._rank = this._storage.addScore(id, {
       score: this._game.score,
       level: this._game.level,
       date: new Date().toISOString(),
     });
-    this._scores?.update({ entries: this._storage.scores(id), highlight: this._rank, showLevel: this.showsLevel });
+    this.updateScores();
     // A new score may earn the bonus games: the first time, a banner says so.
     const achievement = this._rank === null ? null : checkScoreReward();
     if (achievement) showRewardBanner(achievement).catch(() => {});
@@ -438,17 +418,23 @@ export class GameView extends View {
     }
 
     this._play?.update(this.playState());
+    this._strip?.update(this.stripConfig());
     this._playToggle?.update({ running: this._loop.isRunning });
     this._stats?.update(this.statsConfig());
     this._options?.update(this.optionsConfig());
   }
 
-  private previewGrid(): Grid | undefined {
-    return this._game.kind === 'grid' ? this._game.preview?.() : undefined;
+  // Apart from update(): reading the stored scores at every tick would be a waste.
+  private updateScores(): void {
+    this._scores?.update(this.scoresConfig());
   }
 
-  private get saveVersion(): number {
-    return this._definition.saveVersion ?? SAVE_VERSION;
+  private scoresConfig(): ScoreTableConfig {
+    return { entries: this._storage.scores(this._definition.id), highlight: this._rank, showLevel: this.showsLevel };
+  }
+
+  private previewGrid(): Grid | undefined {
+    return this._game.kind === 'grid' ? this._game.preview?.() : undefined;
   }
 
   private get showsLevel(): boolean {
@@ -478,7 +464,7 @@ export class GameView extends View {
 
   private playState(): PlayState {
     return {
-      label: this.toggleLabel(),
+      label: toggleLabel({ isOver: this._game.isOver, isRunning: this._loop.isRunning, isStarted: this._started }),
       status: this.statusText(),
       over: this._game.isOver,
       // Only when there is a game to drop: Play again already covers a finished one.
@@ -487,22 +473,18 @@ export class GameView extends View {
     };
   }
 
-  private toggleLabel(): string {
-    if (this._game.isOver) return '↻ Play again';
-    if (this._loop.isRunning) return '⏸ Pause';
-    return this._started ? '▶ Resume' : '▶ Start';
+  private stripConfig(): StatusStripConfig {
+    return { status: this.statusText(), over: this._game.isOver, score: this._game.score };
   }
 
   private statusText(): string {
-    const touch = isTouchDevice();
-    const action = touch ? 'tap ▶' : 'press Space';
     if (this._game.isOver) {
       const highScore = this._rank === null ? '' : ` - New high score!`;
       return `Game over${highScore}`;
     }
-    if (this._loop.isRunning) return `Playing - ${action} to pause`;
-    if (this._restored) return `${action} to resume`;
-    if (this._started) return `Paused - ${action} to resume`;
-    return touch ? 'Tap ▶ to start' : 'Press Space to start';
+    if (this._loop.isRunning) return `Playing - ${playAction()} to pause`;
+    if (this._restored) return readyText('resume');
+    if (this._started) return pausedText();
+    return readyText('start');
   }
 }

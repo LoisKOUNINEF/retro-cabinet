@@ -416,4 +416,28 @@ describe('Space Rocks', () => {
     expect(touch.action).toEqual({ label: 'Hold', code: 'KeyZ' });
     expect(spaceRocksGame.create({ autoFire: 'on' }).keyHints.map((h) => h.action)).toEqual(['Turn', 'Thrust', 'Hold fire', 'Hyperspace']);
   });
+
+  it('keeps firing while the mouse is held, when a fire key is let go', () => {
+    const game = quietField(newGame());
+    game.handleMouseDown('left');
+    game.handleKey('KeyZ');
+    game.handleKeyUp('KeyZ');
+    game.bullets = [];
+    for (let i = 0; i < 40; i++) game.tick(16);
+    expect(game.bullets.length).toBeGreaterThan(0);
+    game.handleMouseUp('left');
+    game.bullets = [];
+    for (let i = 0; i < 40; i++) game.tick(16);
+    expect(game.bullets.length).toBe(0);
+  });
+
+  it('keeps a saucer that left the screen from firing', () => {
+    const fires = (x) => {
+      const game = quietField(newGame({ saucers: true }));
+      game.saucer = { small: false, x, y: 60, vx: 0, vy: 0, fireMs: 16, turnMs: 5000 };
+      game.tick(16);
+      return game.saucerBullets.length;
+    };
+    expect([-5, 60, 325].map(fires)).toEqual([0, 1, 0]);
+  });
 });

@@ -9,10 +9,13 @@ const water = (game) => game.enemy.shots.findIndex((_, cell) => !game.enemy.ship
 describe('Naval Battle round', () => {
   it('places the ships in turn where clicked, as they lie', () => {
     const game = round();
-    expect(game.status).toBe('Place your Carrier (5): click a cell, R or the mouse wheel to rotate.');
+    expect(game.status).toEqual({
+      mouse: 'Place your Carrier (5): click a cell, R or the mouse wheel to rotate.',
+      touch: 'Place your Carrier (5): tap a cell, Rotate turns it.',
+    });
     game.select(0, 'place');
     expect(game.placed).toEqual([{ id: 'carrier', cells: [0, 1, 2, 3, 4] }]);
-    expect(game.status).toContain('Battleship (4)');
+    expect(game.status.mouse).toContain('Battleship (4)');
 
     // Off the grid's edge: nothing placed.
     game.select(7, 'place');
@@ -45,7 +48,7 @@ describe('Naval Battle round', () => {
     game.select(0, 'random');
     expect(game.placed.length).toBe(5);
     expect(game.placed[0].cells).toEqual([0, 1, 2, 3, 4]);
-    expect(game.status).toBe('Fleet ready: press Start (or Enter).');
+    expect(game.status).toEqual({ mouse: 'Fleet ready: press Start (or Enter).', touch: 'Fleet ready: tap Start.' });
     game.select(0, 'clear');
     expect(game.placed.length).toBe(0);
     placeAll(game);
@@ -126,5 +129,18 @@ describe('Naval Battle round', () => {
   it('tallies per difficulty and turn rule', () => {
     expect(navalBattleGame.results.key({})).toBe('medium-one');
     expect(navalBattleGame.results.key({ difficulty: 'hard', turns: 'again' })).toBe('hard-again');
+  });
+
+  it('asks next for the last ship picked up', () => {
+    const game = round();
+    placeAll(game);
+    game.select(0, 'place');
+    game.select(40, 'place');
+    expect(game.nextShip.id).toBe('destroyer');
+    game.select(40, 'place');
+    expect(game.nextShip.id).toBe('carrier');
+    game.select(40, 'place');
+    game.select(0, 'clear');
+    expect(game.nextShip.id).toBe('carrier');
   });
 });

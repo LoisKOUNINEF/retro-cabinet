@@ -1,11 +1,13 @@
 // Keys that aren't for the game: browser shortcuts (Shift alone isn't one), and those of a focused
-// menu, list or button.
-export function isPageKey(event: KeyboardEvent): boolean {
+// menu, list or button. Once the round is over (isOver), Enter on a board's used-up button isn't
+// the button's: it starts the next round, as everywhere else on the page.
+export function isPageKey(event: KeyboardEvent, isOver = false): boolean {
   if (event.ctrlKey || event.metaKey || event.altKey) return true;
   if (event.target instanceof Element && event.target.closest('[role="menu"]')) return true;
   if (event.target instanceof HTMLSelectElement) return true;
-  const activates = event.code === 'Space' || event.code === 'Enter';
-  return activates && event.target instanceof HTMLButtonElement;
+  if (!(event.target instanceof HTMLButtonElement)) return false;
+  if (isOver && event.code === 'Enter' && event.target.getAttribute('aria-disabled') === 'true') return false;
+  return event.code === 'Space' || event.code === 'Enter';
 }
 
 // What the mouse plays with: the board, New round and Start/Pause.

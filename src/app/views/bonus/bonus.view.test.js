@@ -26,7 +26,7 @@ describe('BonusView', () => {
   });
 
   it('is the bonus cabinet, laid out as the home page', () => {
-    expect(view.documentTitle()).toBe('Bonus Games');
+    expect($('h1').textContent).toBe('Bonus Games');
     expect($('h1').textContent).toBe('Bonus Games');
     expect($('.home__games')).toBeTruthy();
   });

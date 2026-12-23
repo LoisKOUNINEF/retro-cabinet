@@ -17,7 +17,6 @@ const from = (state) => {
   game.state = state;
   return game;
 };
-const again = ' Press Enter or New round to play again.';
 
 describe('Wari', () => {
   it('sows the player\'s seeds one at a time, then lets the AI think and sow its own', () => {
@@ -76,7 +75,7 @@ describe('Wari', () => {
     game.tick(SOW_MS + CAPTURE_MS);
     expect(game.isOver).toBe(true);
     expect(game.outcome).toBe('wins');
-    expect(game.status).toBe(`You take 2. You win 25 to 18!${again}`);
+    expect(game.status).toBe(`You take 2. You win 25 to 18!`);
     expect(game.nextTickIn()).toBe(null);
     expect(game.legal).toEqual([]);
   });
@@ -86,7 +85,7 @@ describe('Wari', () => {
     game.select(0);
     game.tick(SOW_MS);
     expect(game.outcome).toBe('wins');
-    expect(game.status).toBe(`No capture in ${NO_CAPTURE_LIMIT} moves: each side keeps its seeds. You win 26 to 22!${again}`);
+    expect(game.status).toBe(`No capture in ${NO_CAPTURE_LIMIT} moves: each side keeps its seeds. You win 26 to 22!`);
   });
 
   it('tells a grand slam took nothing, and an empty opponent must be fed', () => {

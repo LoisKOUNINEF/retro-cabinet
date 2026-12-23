@@ -1,6 +1,7 @@
 import type { Game } from './game.js';
 
-// Longest step a canvas game gets: a stalled frame can't make the ball jump through bricks.
+// Longest step a canvas game gets, and longest delay past a grid game's own wait: a stalled frame can't
+// make the ball jump through bricks, nor a freeze make a game's timers leap ahead.
 const MAX_FRAME_MS = 50;
 
 // Drives a game: grid games with chained timeouts, reading speed() before every
@@ -64,7 +65,8 @@ export class GameLoop {
     // Never negative: Date.now() goes back when the system clock is set back.
     const elapsed = Math.max(0, now - this._lastTick);
     this._lastTick = now;
-    this.game.tick(this.game.kind === 'canvas' ? Math.min(elapsed, MAX_FRAME_MS) : elapsed);
+    const wait = this.game.kind === 'canvas' ? 0 : this._delay;
+    this.game.tick(Math.min(elapsed, wait + MAX_FRAME_MS));
     if (!this.game.isOver) this.schedule();
     this.onTick();
   }

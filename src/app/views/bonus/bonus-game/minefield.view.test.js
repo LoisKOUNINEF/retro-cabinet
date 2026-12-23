@@ -31,7 +31,7 @@ describe('BonusGameView (Minefield)', () => {
 
   it('starts its clock on the first dig, losing no time to the moves in between', () => {
     open();
-    expect(view.documentTitle()).toBe('Minefield');
+    expect($('h1').textContent).toBe('Minefield');
     expect($$('.minefield__cell').length).toBe(81);
     expect(status()).toBe('Dig anywhere: the first cell is always safe.');
     advanceTimersByTime(3000);
@@ -92,5 +92,32 @@ describe('BonusGameView (Minefield)', () => {
     cell(3).dispatchEvent(new window.PointerEvent('pointerup', { pointerType: 'touch', bubbles: true }));
     cell(3).click();
     expect(mark()).toBe('open');
+  });
+
+  it('goes on from the same time after a reload, the last part of a second included', () => {
+    open(() => 0);
+    cell(40).click();
+    advanceTimersByTime(3500);
+    window.dispatchEvent(new window.Event('pagehide'));
+    const stored = localStorage.getItem('retro-cabinet:save:minefield');
+    view.onExit();
+    view.destroy();
+    // The page is gone: only what pagehide stored counts, and the time away doesn't.
+    localStorage.setItem('retro-cabinet:save:minefield', stored);
+    advanceTimersByTime(60_000);
+
+    open();
+    expect(stat('time')).toBe('3');
+    advanceTimersByTime(500);
+    expect(stat('time')).toBe('4');
+  });
+
+  it('keeps its clock running on a page that comes back after pagehide', () => {
+    open(() => 0);
+    cell(40).click();
+    advanceTimersByTime(1500);
+    window.dispatchEvent(new window.Event('pagehide'));
+    advanceTimersByTime(1500);
+    expect(stat('time')).toBe('3');
   });
 });

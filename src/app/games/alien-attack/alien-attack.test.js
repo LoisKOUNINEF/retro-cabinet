@@ -416,4 +416,37 @@ describe('Alien Attack', () => {
     game.handleKey('KeyW');
     expect(game.shotsFired).toBe(1);
   });
+
+  it('marches as fast on every screen', () => {
+    [30, 60, 75, 144].forEach((hertz) => {
+      const game = newGame();
+      game.aliens = game.aliens.slice(0, 1);
+      for (let i = 0; i < hertz; i++) game.tick(1000 / hertz);
+      // 62 steps of 2 in a second, from x = 24.
+      expect(Math.abs(game.fleet.x - (24 + 62 * 2)) <= 2).toBe(true);
+    });
+  });
+
+  it('keeps firing while another fire key, or the mouse, is still held', () => {
+    [['ArrowUp', 'KeyZ'], ['KeyZ', 'ArrowUp'], ['KeyZ', 'KeyW']].forEach(([held, released]) => {
+      const game = newGame();
+      game.handleKey(held);
+      game.handleKey(released);
+      game.handleKeyUp(released);
+      game.shot = null;
+      game.tick(16);
+      expect(game.shot).toBeTruthy();
+      game.handleKeyUp(held);
+      game.shot = null;
+      game.tick(16);
+      expect(game.shot).toBe(null);
+    });
+    const game = newGame();
+    game.handleMouseDown('left');
+    game.handleKey('ArrowUp');
+    game.handleKeyUp('ArrowUp');
+    game.shot = null;
+    game.tick(16);
+    expect(game.shot).toBeTruthy();
+  });
 });
