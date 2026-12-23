@@ -1,4 +1,5 @@
 import { html } from '../../../core/index.js';
+import { cellName } from '../../games/bonus/grid.js';
 import { Board, type Player } from '../../games/bonus/dots-and-boxes/board.js';
 import { UpdatableComponent } from '../updatable-component.js';
 import { DotsAndBoxesCellComponent, type DotsAndBoxesCell } from './dots-and-boxes-cell/dots-and-boxes-cell.component.js';
@@ -16,20 +17,18 @@ export interface DotsAndBoxesBoardConfig {
   locked: boolean;
 }
 
-// Dots are named as on a chessboard turned around: rows A, B, C… from the top, columns 1, 2, 3…
-const dotName = (row: number, column: number) => `${String.fromCharCode(65 + row)}${column + 1}`;
 const OWNER: Record<Player, string> = { player: 'you', ai: 'your opponent' };
 
 function lineLabel(row: number, column: number, owner: Player | null): string {
   // Grid row/column to dots: a line on an even row is horizontal.
   const [from, to] = row % 2 === 0
-    ? [dotName(row / 2, (column - 1) / 2), dotName(row / 2, (column + 1) / 2)]
-    : [dotName((row - 1) / 2, column / 2), dotName((row + 1) / 2, column / 2)];
+    ? [cellName(row / 2, (column - 1) / 2), cellName(row / 2, (column + 1) / 2)]
+    : [cellName((row - 1) / 2, column / 2), cellName((row + 1) / 2, column / 2)];
   return `Line ${from}–${to}: ${owner ? `drawn by ${OWNER[owner]}` : 'free'}`;
 }
 
 function boxLabel(row: number, column: number, owner: Player | null): string {
-  const name = dotName((row - 1) / 2, (column - 1) / 2);
+  const name = cellName((row - 1) / 2, (column - 1) / 2);
   return `Box ${name}: ${owner === 'player' ? 'yours' : owner === 'ai' ? "your opponent's" : 'open'}`;
 }
 

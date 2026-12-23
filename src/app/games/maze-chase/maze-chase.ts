@@ -67,8 +67,8 @@ export class MazeChase implements GridGame {
   get rules(): string[] {
     return [
       'Goal: eat every pellet without being caught.',
-      'A power pellet makes the ghosts edible for a while: 200, 400, 800, then 1600.',
-      'A ghost catches you: you lose a life. Extra life at 10,000.',
+      `A power pellet makes the ghosts edible for a while: ${GHOST_POINTS}, ${GHOST_POINTS * 2}, ${GHOST_POINTS * 4}, then ${GHOST_POINTS * 8}.`,
+      `A ghost catches you: you lose a life. Extra life at ${EXTRA_LIFE_AT.toLocaleString('en')}.`,
       ...(this.prizes ? ['A prize appears twice per maze, for bonus points.'] : []),
       'A cleared maze raises the level.',
     ];

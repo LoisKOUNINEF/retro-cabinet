@@ -13,6 +13,8 @@ const FOOD_POINTS = 10;
 
 // Bonus food (when the option is on): after an apple, sometimes one of these appears for a while.
 const BONUS_CHANCE = 1 / 4;
+// Of these, the share that are shrink berries; the others are golden apples.
+const SHRINK_SHARE = 1 / 4;
 // Moves a bonus stays on the board; it blinks during the last ones.
 export const BONUS_TICKS = 50;
 export const BONUS_ENDING_TICKS = 15;
@@ -32,7 +34,7 @@ export interface Bonus extends Point {
 // Score needed to leave a level: 100, then +200, +300… (100, 300, 600, 1000…).
 const levelThreshold = (level: number) => 100 * level * (level + 1) / 2;
 
-// What a save keeps (held keys and the random source never are).
+// What a save keeps (the random source never is).
 const SAVED_FIELDS = ['body', 'direction', 'heading', 'food', 'bonus', 'score', 'level', 'isOver', '_turned'];
 
 export interface SnakeOptions {
@@ -45,9 +47,9 @@ export class Snake implements GridGame {
   get rules(): string[] {
     return [
       'Goal: eat apples and grow as long as you can.',
-      'Apples score 10 x level.',
+      `Apples score ${FOOD_POINTS} x level.`,
       'Hitting a wall or yourself ends the game.',
-      ...(this.bonuses ? ['Golden apples score 50 x level; berries cut 3 off your tail. Both vanish after a while.'] : []),
+      ...(this.bonuses ? [`Golden apples score ${FOOD_POINTS * GOLDEN_MULTIPLIER} x level; berries cut ${SHRINK_LENGTH} off your tail. Both vanish after a while.`] : []),
       'The level rises with the score: the snake speeds up.',
     ];
   }
@@ -58,7 +60,7 @@ export class Snake implements GridGame {
   readonly title = 'Snake';
   readonly width = SIZE;
   readonly height = SIZE;
-  // The only game on the stick: steering suits it better than D-pad taps.
+  // On the stick: steering suits it better than D-pad taps.
   readonly touch: TouchLayout = { pad: 'stick', directions: ['up', 'down', 'left', 'right'] };
   readonly mouseHint = 'Mouse: left click turns left, right click turns right';
 
@@ -206,8 +208,7 @@ export class Snake implements GridGame {
   // One bonus at a time; none when there's no room for it.
   private maybeSpawnBonus(): void {
     if (!this.bonuses || this.bonus || this.random() >= BONUS_CHANCE) return;
-    const shrinkBerry = this.random() < BONUS_CHANCE;
-    const kind = shrinkBerry ? 'shrink' : 'golden';
+    const kind = this.random() < SHRINK_SHARE ? 'shrink' : 'golden';
     const cell = this.freeCell();
     if (cell) this.bonus = { ...cell, kind, ticksLeft: BONUS_TICKS };
   }

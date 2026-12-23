@@ -35,7 +35,6 @@ export class SavedGameSlot<G extends SavableGame & { readonly isOver: boolean }>
       version: this.version,
       settings,
       state: game.snapshot(),
-      savedAt: new Date().toISOString(),
     });
   }
 

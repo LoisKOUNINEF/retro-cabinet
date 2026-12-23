@@ -1,5 +1,5 @@
 import { hitRect, paddleBounce } from '#root/dist/src/app/games/brick-breaker/physics.js';
-import { rotate, withSpeed } from '#root/dist/src/app/games/geometry.js';
+import { rotateVelocity, withSpeed } from '#root/dist/src/app/games/geometry.js';
 
 const ball = (x, y) => ({ x, y, vx: 0, vy: 0, stuck: false, offset: 0 });
 const rect = { x: 10, y: 10, width: 16, height: 8 };
@@ -44,7 +44,7 @@ describe('Brick Breaker physics', () => {
     const scaled = withSpeed({ vx: 3, vy: 4 }, 10);
     expect(near(scaled.vx, 6) && near(scaled.vy, 8)).toBeTruthy();
 
-    const turned = rotate({ vx: 1, vy: 0 }, Math.PI / 2);
+    const turned = rotateVelocity({ vx: 1, vy: 0 }, Math.PI / 2);
     expect(near(turned.vx, 0) && near(turned.vy, 1)).toBeTruthy();
   });
 });

@@ -1,7 +1,7 @@
 import type { DrawerElement } from 'a11y-elements/overlays/drawer/element';
 
 // Phones ($breakpoints.medium in styles/base/_mixins.scss): the HUD panel moves into a drawer.
-const MOBILE_QUERY = '(max-width: 768px)';
+export const PHONE_QUERY = '(max-width: 768px)';
 
 // The game pages' HUD on phones (GameView, BonusGameView): the panel (.game__panel) goes into
 // a drawer opened by the header's ⚙ button, and Next (.game__next) above the board, so the
@@ -20,7 +20,7 @@ export class HudDrawer {
   private _focus: HTMLElement | null = null;
 
   listen(): void {
-    this._mobileQuery = window.matchMedia?.(MOBILE_QUERY) ?? null;
+    this._mobileQuery = window.matchMedia?.(PHONE_QUERY) ?? null;
     this._mobileQuery?.addEventListener('change', this._onLayoutChange);
   }
 
@@ -57,7 +57,7 @@ export class HudDrawer {
   }
 
   private get isMobile(): boolean {
-    return window.matchMedia?.(MOBILE_QUERY).matches ?? false;
+    return window.matchMedia?.(PHONE_QUERY).matches ?? false;
   }
 
   private readonly _onLayoutChange = (event: MediaQueryListEvent): void => {

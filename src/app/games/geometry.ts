@@ -26,7 +26,7 @@ export function withSpeed({ vx, vy }: Velocity, speed: number): Velocity {
 }
 
 // Turns a velocity by `angle` radians.
-export function rotate({ vx, vy }: Velocity, angle: number): Velocity {
+export function rotateVelocity({ vx, vy }: Velocity, angle: number): Velocity {
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
   return { vx: vx * cos - vy * sin, vy: vx * sin + vy * cos };

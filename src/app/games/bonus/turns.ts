@@ -2,7 +2,7 @@ import type { GameOption } from '../options.js';
 
 // What the bonus games played in turns against an AI share.
 
-// Hard plays its best, except this share of its moves: then it slips.
+// Hard plays its best, except this share of its moves: then it slips. (Naval Battle's never does.)
 export const MISTAKE_CHANCE = 0.1;
 
 export const FIRST_OPTION: GameOption<'you' | 'ai'> = {

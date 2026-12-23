@@ -34,7 +34,7 @@
   box-sizing: border-box;
   border-right: 1px solid var(--grid-line);
   border-bottom: 1px solid var(--grid-line);
-  background: #000;
+  background: var(--board);
 }
 
 // Cells about to vanish flash: Falling Blocks' lines, Jewel Drop's jewels.

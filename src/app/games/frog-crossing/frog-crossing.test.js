@@ -437,7 +437,7 @@ describe('Frog Crossing', () => {
 
     it('slithers a snake along the median, wrapping around the edges', () => {
       const game = newGame({ firstLevel: 2 });
-      expect(game.snake).toEqual({ x: -SNAKE_LENGTH, direction: 1 });
+      expect(game.snake).toEqual({ x: -SNAKE_LENGTH });
 
       game.tick(1000);
       expect(game.snake.x).toBe(-SNAKE_LENGTH + 24);
@@ -451,7 +451,7 @@ describe('Frog Crossing', () => {
       const bitten = (x) => {
         const game = newGame({ firstLevel: 2 });
         // Head 116..132, tail 100..116.
-        game.snake = { x: 100, direction: 1 };
+        game.snake = { x: 100 };
         game.frog = { x, row: 6, facing: 'up' };
         game.tick(1);
         return game.lives === 2;

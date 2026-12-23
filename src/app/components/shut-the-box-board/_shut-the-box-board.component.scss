@@ -1,3 +1,4 @@
+// Retired game: a partial, so it isn't built. To bring the game back, drop the "_" of the file name.
 @use "mixins";
 
 .shut-the-box {
@@ -23,7 +24,7 @@
   padding: 0.6rem;
   border: 3px solid var(--border);
   border-radius: 10px;
-  background: #000;
+  background: var(--board);
 
   // The box whose turn it is.
   &--playing {
@@ -152,18 +153,7 @@
 }
 
 .shut-the-box__roll {
-  padding: 0.5rem 1rem;
-  border: 3px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface-elevated);
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-
-  &:disabled {
-    cursor: default;
-    opacity: 0.6;
-  }
+  @include mixins.board-button;
 
   &:not(:disabled):hover {
     border-color: var(--text-secondary);

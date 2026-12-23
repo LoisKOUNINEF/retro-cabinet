@@ -1,6 +1,6 @@
 import type { CanvasGame, GameDefinition } from '../game.js';
 import { FIRE_KEYS, type KeyHint, type MouseButton, type TouchLayout } from '../controls.js';
-import { stepCount, rotate, withSpeed, wrap } from '../geometry.js';
+import { stepCount, rotateVelocity, withSpeed, wrap } from '../geometry.js';
 import { levelFrom, levelOption } from '../levels.js';
 import { autoFireOption, isOn, livesFrom, livesOption, onOff } from '../options.js';
 import { cryptoRandom, pick, type Random } from '../random.js';
@@ -79,9 +79,9 @@ export class SpaceRocks implements CanvasGame {
   get rules(): string[] {
     return [
       'Goal: clear every rock; big ones split into smaller ones.',
-      'Rocks score 20, 50, then 100 for the smallest.',
-      'A collision costs a life. Extra life every 10,000.',
-      ...(this.options.saucers ? ['Saucers shoot at you: 200 or 1000 points.'] : []),
+      `Rocks score ${ROCKS.large.points}, ${ROCKS.medium.points}, then ${ROCKS.small.points} for the smallest.`,
+      `A collision costs a life. Extra life every ${EXTRA_LIFE_EVERY.toLocaleString('en')}.`,
+      ...(this.options.saucers ? [`Saucers shoot at you: ${SAUCERS.large.points} or ${SAUCERS.small.points} points.`] : []),
       ...(this.options.hyperspace ? ['Hyperspace: a random jump, with a small risk of crashing.'] : []),
     ];
   }
@@ -120,7 +120,7 @@ export class SpaceRocks implements CanvasGame {
 
   constructor(private readonly options: SpaceRocksOptions = {}) {
     this.random = options.random ?? cryptoRandom;
-    // On touch the stick turns and thrusts (up), and hyperspaces (down) if enabled.
+    // On touch the D-pad turns and thrusts (up), and hyperspaces (down) if enabled.
     this.touch = {
       directions: options.hyperspace ? ['left', 'right', 'up', 'down'] : ['left', 'right', 'up'],
       ...fireTouch(FIRE_KEYS[0]!, options.autoFire),
@@ -205,7 +205,7 @@ export class SpaceRocks implements CanvasGame {
     this._mouseAim = { x, y };
   }
 
-  // Left fires (and keeps firing while held), as Space does; right thrusts while held, as ↑ does;
+  // Left fires (and keeps firing while held), as the fire keys do; right thrusts while held, as ↑ does;
   // a wheel click jumps to hyperspace, as ↓ does.
   handleMouseDown(button: MouseButton): void {
     this._trigger.mouseDown(button);
@@ -483,7 +483,7 @@ export class SpaceRocks implements CanvasGame {
     } else {
       angle = this.random() * Math.PI * 2;
     }
-    const velocity = rotate({ vx: 0, vy: -SAUCER_BULLET_SPEED }, angle);
+    const velocity = rotateVelocity({ vx: 0, vy: -SAUCER_BULLET_SPEED }, angle);
     this.saucerBullets.push({ x: saucer.x, y: saucer.y, ...velocity, life: SAUCER_BULLET_LIFE_MS });
   }
 

@@ -42,10 +42,10 @@ Example:
   font-display: swap;
 }
 
-// Display: the two hubs' titles only ("Retro Cabinet", "Bonus Games"). It draws some glyphs
-// blank (e.g. . … – é): keep it to those titles.
+// Display: the two hubs' titles and every h2. By codeman38 (manaspace/LICENSE). It draws some
+// glyphs blank (e.g. . … – é): keep them out of those titles.
 @font-face {
   font-family: 'Manaspace';
-  src: url('/assets/fonts/mana_space.ttf') format('truetype');
+  src: url('/assets/fonts/manaspace/mana_space.ttf') format('truetype');
   font-display: swap;
 }

@@ -5,7 +5,7 @@ import { SAVE_VERSION } from '#root/dist/src/app/games/saving.js';
 
 const OPTIONS = [levelOption, onOff('time', 'Time limit')];
 const entry = (score, level = 1) => ({ score, level, date: '2026-10-16T10:00:00.000Z' });
-const save = (version = SAVE_VERSION) => ({ version, settings: { level: '2' }, state: { score: 40 }, savedAt: '2026-10-16T10:00:00.000Z' });
+const save = (version = SAVE_VERSION) => ({ version, settings: { level: '2' }, state: { score: 40 } });
 
 describe('PersistenceService', () => {
   let storage;

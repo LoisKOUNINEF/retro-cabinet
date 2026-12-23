@@ -79,7 +79,7 @@ export class AlienAttack implements CanvasGame {
   get rules(): string[] {
     return [
       'Goal: shoot every alien before they land.',
-      'Aliens score 10 to 30, the UFO up to 300.',
+      `Aliens score ${POINTS.octopus} to ${POINTS.squid}, the UFO up to ${Math.max(...UFO_POINTS)}.`,
       'A bomb costs a life; aliens reaching your cannon end the game.',
       ...(this.options.shields === false ? [] : ['Shields stop shots and bombs, and wear away.']),
       ...(this.options.autoFire ? ['Your cannon fires by itself: hold fire to stop.'] : []),
@@ -285,9 +285,9 @@ export class AlienAttack implements CanvasGame {
       this.shot = null;
       return;
     }
-    const alien = this.aliens.find((inv) => overlaps(this.alienRect(inv), shot));
+    const alien = this.aliens.find((target) => overlaps(this.alienRect(target), shot));
     if (alien) {
-      this.aliens = this.aliens.filter((inv) => inv !== alien);
+      this.aliens = this.aliens.filter((other) => other !== alien);
       this.score += POINTS[alien.type];
       this.shot = null;
       return;
@@ -330,7 +330,7 @@ export class AlienAttack implements CanvasGame {
 
   // The whole fleet steps sideways, or drops and turns at a wall.
   private marchStep(): void {
-    const rects = this.aliens.map((inv) => this.alienRect(inv));
+    const rects = this.aliens.map((alien) => this.alienRect(alien));
     const left = Math.min(...rects.map((r) => r.x));
     const right = Math.max(...rects.map((r) => r.x + r.width));
     const hitsWall = this.fleet.direction > 0
@@ -346,8 +346,8 @@ export class AlienAttack implements CanvasGame {
     this.fleet.frame = 1 - this.fleet.frame;
 
     // Aliens crush the bunkers they walk over; reaching the cannon's row ends the game.
-    this.aliens.forEach((inv) => this.erodeShield(this.alienRect(inv), false));
-    const bottom = Math.max(...this.aliens.map((inv) => this.alienRect(inv)).map((r) => r.y + r.height));
+    this.aliens.forEach((alien) => this.erodeShield(this.alienRect(alien), false));
+    const bottom = Math.max(...this.aliens.map((alien) => this.alienRect(alien)).map((r) => r.y + r.height));
     if (bottom >= CANNON_Y) this.isOver = true;
   }
 
@@ -372,9 +372,9 @@ export class AlienAttack implements CanvasGame {
     this._bombMs -= this.bombEveryMs;
     if (this.bombs.length >= MAX_BOMBS || !this.aliens.length) return;
 
-    const columns = [...new Set(this.aliens.map((inv) => inv.col))];
+    const columns = [...new Set(this.aliens.map((alien) => alien.col))];
     const col = pick(columns, this.random);
-    const lowest = this.aliens.filter((inv) => inv.col === col).reduce((a, b) => (b.row > a.row ? b : a));
+    const lowest = this.aliens.filter((alien) => alien.col === col).reduce((a, b) => (b.row > a.row ? b : a));
     const rect = this.alienRect(lowest);
     this.bombs.push({ x: rect.x + Math.floor(rect.width / 2) - 1, y: rect.y + rect.height, ...BOMB_SIZE });
   }

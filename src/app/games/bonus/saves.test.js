@@ -1,12 +1,11 @@
 import { defaultSettings } from '#root/dist/src/app/games/options.js';
+import { BONUS_GAMES } from '#root/dist/src/app/games/bonus/registry.js';
 import { alienSmashGame } from '#root/dist/src/app/games/bonus/alien-smash/alien-smash.definition.js';
-import { codeBreakerGame } from '#root/dist/src/app/games/bonus/code-breaker/code-breaker.definition.js';
 import { dotsAndBoxesGame } from '#root/dist/src/app/games/bonus/dots-and-boxes/dots-and-boxes.definition.js';
 import { matchFourGame } from '#root/dist/src/app/games/bonus/match-four/match-four.definition.js';
 import { matchingPairsGame } from '#root/dist/src/app/games/bonus/matching-pairs/matching-pairs.definition.js';
 import { minefieldGame } from '#root/dist/src/app/games/bonus/minefield/minefield.definition.js';
 import { navalBattleGame } from '#root/dist/src/app/games/bonus/naval-battle/naval-battle.definition.js';
-import { pegSolitaireGame } from '#root/dist/src/app/games/bonus/peg-solitaire/peg-solitaire.definition.js';
 import { noughtsCrossesGame } from '#root/dist/src/app/games/bonus/noughts-and-crosses/noughts-and-crosses.definition.js';
 import { shutTheBoxGame } from '#root/dist/src/app/games/bonus/shut-the-box/shut-the-box.definition.js';
 import { wariGame } from '#root/dist/src/app/games/bonus/wari/wari.definition.js';
@@ -54,7 +53,11 @@ const settle = (game) => {
   for (let i = 0; i < 200 && isWaiting(game); i++) game.tick(game.nextTickIn());
 };
 
-const DEFINITIONS = [matchFourGame, noughtsCrossesGame, dotsAndBoxesGame, wariGame, minefieldGame, codeBreakerGame, matchingPairsGame, navalBattleGame, shutTheBoxGame, pegSolitaireGame];
+// Every turn-based game, the retired ones too: a new game needs its first moves in MOVES.
+const turnBasedGames = async () => {
+  const listed = await Promise.all(BONUS_GAMES.map(({ load }) => load()));
+  return [...listed.filter((definition) => !definition.realtime), noughtsCrossesGame, shutTheBoxGame];
+};
 // Each game played against an opponent, with the options giving it one.
 const OPPONENTS = [
   [matchFourGame, {}],
@@ -79,15 +82,15 @@ const roundTrip = (definition, game) => {
 };
 
 describe('Saved bonus rounds', () => {
-  it('come back the same after a trip through localStorage, for every turn-based game', () => {
-    DEFINITIONS.forEach((definition) => {
+  it('come back the same after a trip through localStorage, for every turn-based game', async () => {
+    for (const definition of await turnBasedGames()) {
       const game = create(definition);
       MOVES[definition.id](game);
       settle(game);
       const copy = roundTrip(definition, game);
       expect(copy.status).toBe(game.status);
       expect(copy.nextTickIn()).toBe(game.nextTickIn());
-    });
+    }
   });
 
   it('come back the same for Alien Smash, aliens up included', () => {

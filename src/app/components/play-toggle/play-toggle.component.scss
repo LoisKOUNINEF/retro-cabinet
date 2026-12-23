@@ -16,17 +16,11 @@
   touch-action: manipulation;
   cursor: pointer;
 
+  @include mixins.on-touch {
+    display: block;
+  }
+
   @include mixins.respond-to(medium) {
     display: block;
   }
-}
-
-@media (pointer: coarse) {
-  .play-toggle {
-    display: block;
-  }
-}
-
-.touch .play-toggle {
-  display: block;
 }

@@ -1,6 +1,11 @@
 import { ARROW_DIRECTIONS } from '../controls.js';
 import { clamp } from '../geometry.js';
 
+// Cells are named as on a chessboard turned around: rows A, B, C… from the top, columns 1, 2, 3…
+export const rowLetter = (row: number) => String.fromCharCode(65 + row);
+export const cellName = (row: number, column: number) => `${rowLetter(row)}${column + 1}`;
+export const cellNameAt = (index: number, columns: number) => cellName(Math.floor(index / columns), index % columns);
+
 // How a board's grid is shown: its columns, filled one after the other when byColumn, else row by row.
 export interface GridLayout {
   columns: number;

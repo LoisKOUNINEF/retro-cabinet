@@ -42,7 +42,7 @@ export class MatchingPairs implements BonusGame {
   }
 
   readonly keyHints: KeyHint[] = [{ action: 'Move', codes: ARROW_CODES }, { action: 'Turn over', codes: PICK_CODES }];
-  readonly cards: MatchingPairsCard[];
+  cards: MatchingPairsCard[];
   readonly columns: number;
   readonly tries: number | null;
   readonly revealMs: number | null;

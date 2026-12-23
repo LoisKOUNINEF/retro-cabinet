@@ -15,7 +15,7 @@ import { BONUS_GAMES, BONUS_PATH, bonusGamePath, bonusGameTitle } from '../../..
 import type { BoardComponent, BonusGame, BonusGameDefinition } from '../../../games/bonus/bonus-game.js';
 import { PersistenceService } from '../../../services/persistence/persistence.service.js';
 import { isPageKey, releaseMouseFocus } from '../../keyboard.js';
-import { pausedText, readyText, toggleLabel } from '../../play-texts.js';
+import { newScoreText, pausedText, readyText, toggleLabel } from '../../play-texts.js';
 import { SavedGameSlot } from '../../saved-game.js';
 import { TickTimer } from './tick-timer.js';
 import { HudDrawer } from '../../game/hud-drawer.js';
@@ -351,11 +351,7 @@ export class BonusGameView extends View {
       home: [{ label: 'All bonus games', path: BONUS_PATH }],
       games: BONUS_GAMES.map(({ id, title }) => ({ label: title, path: bonusGamePath(id) })),
       currentPath: bonusGamePath(this._definition.id),
-      randomPath: () => {
-        const others = BONUS_GAMES.filter(({ id }) => id !== this._definition.id);
-        // While there is a single bonus game, Random has nowhere else to go but the hub.
-        return others.length ? bonusGamePath(pick(others, cryptoRandom).id) : BONUS_PATH;
-      },
+      randomPath: () => bonusGamePath(pick(BONUS_GAMES.filter(({ id }) => id !== this._definition.id), cryptoRandom).id),
       // The menu covers the board: a realtime game pauses first.
       onOpen: () => this.pause(),
     });
@@ -403,7 +399,7 @@ export class BonusGameView extends View {
   }
 
   private realtimeStatus(): string {
-    if (this._game.isOver) return `${this.gameStatus}${this._rank === null ? '' : ' New high score!'}`;
+    if (this._game.isOver) return [this.gameStatus, newScoreText(this._rank)].filter(Boolean).join(' ');
     if (this._running) return this.gameStatus;
     return this._started ? pausedText() : readyText('start');
   }

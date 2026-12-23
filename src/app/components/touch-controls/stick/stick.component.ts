@@ -1,7 +1,7 @@
 import { Component, html } from '../../../../core/index.js';
 import { DIRECTION_CODES, type StickDirection } from '../../../games/controls.js';
 import { capture, listenPointer } from '../../pointer.js';
-import { STICK_RADIUS, stickDirection } from './stick-direction.js';
+import { stickDirection } from './stick-direction.js';
 
 export interface Stick {
   directions: StickDirection[];
@@ -27,7 +27,7 @@ export class StickComponent extends Component<HTMLElement, Stick> {
   reset(): void {
     this._pointer = null;
     this.setDirection(null);
-    this.moveKnob(0, 0);
+    this.moveKnob(0, 0, 0);
   }
 
   protected override onAfterRender(): void {
@@ -62,15 +62,16 @@ export class StickComponent extends Component<HTMLElement, Stick> {
     const rect = this.element.getBoundingClientRect();
     const dx = event.clientX - (rect.left + rect.width / 2);
     const dy = event.clientY - (rect.top + rect.height / 2);
-    this.moveKnob(dx, dy);
-    this.setDirection(stickDirection(dx, dy, this.config.directions));
+    const radius = rect.width / 2;
+    this.moveKnob(dx, dy, radius);
+    this.setDirection(stickDirection(dx, dy, this.config.directions, radius));
   }
 
   // The knob follows the finger, held inside the base.
-  private moveKnob(dx: number, dy: number): void {
+  private moveKnob(dx: number, dy: number, radius: number): void {
     const knob = this.element.querySelector<HTMLElement>('.touch-controls__knob');
     const distance = Math.hypot(dx, dy);
-    const scale = distance > STICK_RADIUS ? STICK_RADIUS / distance : 1;
+    const scale = distance > radius ? radius / distance : 1;
     const [x, y] = [Math.round(dx * scale), Math.round(dy * scale)];
     knob?.style.setProperty('transform', distance ? `translate(${x}px, ${y}px)` : '');
     this.element.classList.toggle('touch-controls__stick--active', distance > 0);

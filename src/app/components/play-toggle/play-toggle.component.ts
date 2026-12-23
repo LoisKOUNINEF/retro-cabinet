@@ -14,10 +14,6 @@ export class PlayToggleComponent extends UpdatableComponent<PlayToggleState> {
     super({ templateFn, mountTarget, config: state });
   }
 
-  protected override fallbackFocus(): HTMLElement | null {
-    return this.element.querySelector<HTMLElement>('.play-toggle');
-  }
-
   protected _toggle(): void {
     this.onToggle();
   }

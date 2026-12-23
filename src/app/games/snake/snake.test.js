@@ -2,7 +2,7 @@ import { BONUS_ENDING_TICKS, BONUS_TICKS, Snake, snakeGame } from '#root/dist/sr
 
 // random() = 0 always picks the first free cell, (0, 0) on an empty board.
 const newSnake = () => new Snake({ random: () => 0 });
-// …and, with bonuses on, always spawns one after an apple: a shrink berry (random() < BONUS_CHANCE).
+// …and, with bonuses on, always spawns one after an apple: a shrink berry (random() is below both chances).
 const bonusSnake = () => new Snake({ random: () => 0, bonuses: true });
 
 describe('Snake', () => {

@@ -15,7 +15,7 @@ import { PersistenceService } from '#root/dist/src/app/services/persistence/pers
 
 // A definition that always hands back the given game instance.
 const definitionOf = (game) => ({ id: game.id, create: () => game });
-// A definition building a fresh, predictable Snake each time (a restored save needs a new game).
+// A definition building a fresh, predictable Snake each time (a restored save, or Play again, needs a new game).
 const snakeDefinition = { id: 'snake', create: () => new Snake({ random: () => 0 }) };
 const SNAKE_SAVE = 'retro-cabinet:save:snake';
 
@@ -162,11 +162,10 @@ describe('GameView', () => {
   });
 
   it('restarts a finished game with Space', () => {
-    const game = new Snake({ random: () => 0 });
-    view = new GameView(definitionOf(game));
+    view = new GameView(snakeDefinition);
     view.render();
     view.onEnter();
-    game.body = [{ x: 20, y: 10 }];
+    view._game.body = [{ x: 20, y: 10 }];
 
     press('Space');
     advanceTimersByTime(250);
@@ -176,8 +175,8 @@ describe('GameView', () => {
     expect($('.game__new').hidden).toBeTruthy();
 
     press('Space');
-    expect(game.isOver).toBeFalsy();
-    expect(game.head).toEqual({ x: 10, y: 10 });
+    expect(view._game.isOver).toBeFalsy();
+    expect(view._game.head).toEqual({ x: 10, y: 10 });
     expect($('.game__status').classList.contains('game__status--over')).toBeFalsy();
   });
 
@@ -382,6 +381,34 @@ describe('GameView', () => {
     expect(localStorage.getItem(SNAKE_SAVE)).toBe(null);
   });
 
+  it('only calls the best score a high score: the others made the top 5', () => {
+    [40, 100].forEach((score) => PersistenceService.getInstance().addScore('snake', { score, level: 1, date: '2026-11-24T10:00:00.000Z' }));
+    const game = new Snake({ random: () => 0 });
+    view = new GameView(definitionOf(game));
+    view.render();
+    view.onEnter();
+    game.score = 50;
+    game.body = [{ x: 20, y: 10 }];
+    press('Space');
+    advanceTimersByTime(250);
+
+    expect($('.game__status').textContent).toBe('Game over - New top 5 score!');
+  });
+
+  it('names the board for screen readers', () => {
+    view = new GameView(snakeDefinition);
+    view.render();
+    const board = $('.game-board');
+    expect(board.getAttribute('role')).toBe('img');
+    expect(board.getAttribute('aria-label')).toBe('Snake board');
+    view.destroy();
+
+    view = new GameView(definitionOf(new AlienAttack({ random: () => 0 })));
+    view.render();
+    expect($('.game-canvas').getAttribute('role')).toBe('img');
+    expect($('.game-canvas').getAttribute('aria-label')).toBe('Alien Attack board');
+  });
+
   it('grants the bonus games with a banner the first time a score earns them', async () => {
     await import('a11y-elements/overlays/notification-banner');
     const banners = () => $$('.a11y-notification-banner').map((banner) => banner.querySelector('.a11y-notification-banner__message').textContent);
@@ -439,7 +466,7 @@ describe('GameView', () => {
   });
 
   it('starts a fresh game when the save is corrupt', () => {
-    localStorage.setItem(SNAKE_SAVE, JSON.stringify({ version: 1, settings: {}, state: { nope: true }, savedAt: '' }));
+    localStorage.setItem(SNAKE_SAVE, JSON.stringify({ version: 1, settings: {}, state: { nope: true } }));
 
     view = new GameView(snakeDefinition);
     view.render();
@@ -1220,8 +1247,7 @@ describe('GameView', () => {
   });
 
   it('has a play/pause button that follows the game, like Space', () => {
-    const game = new Snake({ random: () => 0 });
-    view = new GameView(definitionOf(game));
+    view = new GameView(snakeDefinition);
     view.render();
     view.onEnter();
     // The button is rebuilt when its label changes: look it up each time.
@@ -1237,12 +1263,12 @@ describe('GameView', () => {
     expect($('.game__status').textContent).toContain('Paused');
 
     toggle().click();
-    game.body = [{ x: 20, y: 10 }];
+    view._game.body = [{ x: 20, y: 10 }];
     advanceTimersByTime(250);
     expect(toggle().textContent).toBe('↻ Play again');
 
     toggle().click();
-    expect(game.isOver).toBeFalsy();
+    expect(view._game.isOver).toBeFalsy();
     expect(toggle().textContent).toBe('⏸ Pause');
   });
 
@@ -1408,6 +1434,21 @@ describe('GameView', () => {
     }
   });
 
+  it('games menu: Random links to that game, for a click that opens a new tab', async () => {
+    view = new GameView(definitionOf(new Snake({ random: () => 0 })));
+    view.render();
+    await defineMenu();
+    const paths = new Set();
+    for (let i = 0; i < 30; i++) {
+      $('.game__back').click();
+      paths.add(item('Random').getAttribute('href'));
+      $('#game-menu').open = false;
+    }
+    expect([...paths].every((path) => path.startsWith('/games/') && path !== '/games/snake')).toBe(true);
+    // Another pick each time the menu opens.
+    expect(paths.size).toBeGreaterThan(1);
+  });
+
   it('games menu: pauses the game when it opens', async () => {
     view = new GameView(definitionOf(new Snake({ random: () => 0 })));
     view.render();
@@ -1540,7 +1581,7 @@ describe('GameView', () => {
       view.update();
       expect($$('.score-table__row--new').length).toBe(1);
     };
-    view = new GameView(definitionOf(new Snake({ random: () => 0 })));
+    view = new GameView(snakeDefinition);
     view.render();
     view.onEnter();
     lastGame();

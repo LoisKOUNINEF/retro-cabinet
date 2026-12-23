@@ -6,7 +6,6 @@ $rows: 6;
   --cell: min(calc(var(--stage-width, 100vw) / 8.2), calc(var(--stage-height, 100vh) / 7.2), 4.5rem);
   --gap: calc(var(--cell) / 8);
   --red: var(--error);
-  --yellow: #FFD54A;
   display: grid;
   grid-template-columns: repeat(7, auto);
   gap: 0;
@@ -53,7 +52,7 @@ $rows: 6;
   width: var(--cell);
   height: var(--cell);
   border-radius: 50%;
-  background: #000;
+  background: var(--board);
 
   &--red {
     background: var(--red);

@@ -44,13 +44,13 @@ export class PegSolitaire implements BonusGame {
   // The centre rule applies: its option is on, on the English board.
   readonly centreFinish: boolean;
   // A peg or not, for each cell of the 7×7 grid (always false off the board).
-  readonly pegs: boolean[];
+  pegs: boolean[];
   // The peg picked to jump.
   selected: number | null = null;
   // The keyboard cursor's hole.
   cursor = CENTRE;
   // The moves played, the last one last.
-  readonly history: Jump[] = [];
+  history: Jump[] = [];
 
   constructor({ board, undo, centre }: PegSolitaireOptions) {
     this.board = board;

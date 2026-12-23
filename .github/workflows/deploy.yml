@@ -31,7 +31,7 @@ jobs:
 
       - name: Run tests
         run: |
-          npm run testin-nutin
+          npm run testin-nutin:coverage
           node tools/docker/scripts/validate-docker.js
 
       - name: Ensure scripts are executable

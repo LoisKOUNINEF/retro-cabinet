@@ -1,5 +1,6 @@
-import { html, nutinIf, nutinFor } from '../../../core/index.js';
-import { GRID, shipType, type Ship, type Shot } from '../../games/bonus/naval-battle/fleet.js';
+import { html, nutinFor, nutinIf } from '../../../core/index.js';
+import { cellNameAt, rowLetter } from '../../games/bonus/grid.js';
+import { FLEET, GRID, shipType, type Ship, type Shot } from '../../games/bonus/naval-battle/fleet.js';
 import type { Phase, Side } from '../../games/bonus/naval-battle/naval-battle.js';
 import { UpdatableComponent } from '../updatable-component.js';
 import { NavalFleetComponent, type NavalFleet } from './naval-fleet/naval-fleet.component.js';
@@ -30,9 +31,8 @@ export interface NavalBattleBoardConfig {
 // Wheel events closer together than this belong to the same gesture: one turn.
 export const WHEEL_PAUSE_MS = 250;
 
-const ROWS = Array.from({ length: GRID }, (_, i) => String.fromCharCode(65 + i));
+const ROWS = Array.from({ length: GRID }, (_, i) => rowLetter(i));
 const COLUMNS = Array.from({ length: GRID }, (_, i) => i + 1);
-const cellName = (cell: number) => `${ROWS[Math.floor(cell / GRID)]}${(cell % GRID) + 1}`;
 
 // Where a cell sits in its ship: its bow, its middle or its stern, along or across the grid.
 function segments(ships: readonly Ship[]): Map<number, { ship: Ship; segment: Segment }> {
@@ -126,7 +126,7 @@ export class NavalBattleBoardComponent extends UpdatableComponent<NavalBattleBoa
 
   // "B7: your Cruiser, hit", "B7: miss", "B7: not fired at"…
   private label(cell: number, side: Side, ship: Ship | undefined, shot: Shot | null, sunk: boolean): string {
-    const name = cellName(cell);
+    const name = cellNameAt(cell, GRID);
     const own = side === 'player';
     if (ship) {
       const what = `${own ? 'your' : 'their'} ${shipType(ship.id).name}`;

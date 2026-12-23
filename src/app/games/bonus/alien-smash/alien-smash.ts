@@ -69,14 +69,14 @@ export class AlienSmash implements BonusGame {
   get rules(): string[] {
     return [
       `Goal: smash as many aliens as you can in ${this.options.seconds} seconds.`,
-      'Aliens score 10 to 30, the UFO up to 150.',
-      'Every 10 hits the level rises: aliens hide sooner.',
+      `Aliens score ${POINTS.octopus} to ${POINTS.squid}, the UFO up to ${Math.max(...UFO_POINTS)}.`,
+      `Every ${HITS_PER_LEVEL} hits the level rises: aliens hide sooner.`,
     ];
   }
 
   // The digits follow a numeric keypad: 7 8 9 on the top row.
   readonly keyHints: KeyHint[] = [{ action: 'Aim', codes: ARROW_CODES }, { action: 'Smash', codes: ['Enter'] }, { action: 'Smash a hole', keys: '1 to 9' }];
-  readonly holes: Hole[] = Array.from({ length: HOLES }, emptyHole);
+  holes: Hole[] = Array.from({ length: HOLES }, emptyHole);
   score = 0;
   hits = 0;
   level = 1;

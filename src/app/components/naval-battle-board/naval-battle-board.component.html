@@ -24,7 +24,7 @@
         <button type="button" class="naval__action" data-action="rotate" data-focus-key="rotate" data-event="click:_action:@dataset:action">↻ Rotate (R)</button>
         <button type="button" class="naval__action" data-action="random" data-focus-key="random" data-event="click:_action:@dataset:action">⚄ Random</button>
         <button type="button" class="naval__action" data-action="clear" data-focus-key="clear" data-event="click:_action:@dataset:action" ${config.ownShips.length ? '' : 'disabled'}>✕ Clear</button>
-        <button type="button" class="naval__action naval__action--start" data-action="start" data-focus-key="start" data-event="click:_action:@dataset:action" ${config.ownShips.length === 5 ? '' : 'disabled'}>▶ Start</button>
+        <button type="button" class="naval__action naval__action--start" data-action="start" data-focus-key="start" data-event="click:_action:@dataset:action" ${config.ownShips.length === FLEET.length ? '' : 'disabled'}>▶ Start</button>
       </div>`)}
   </section>
 </div>

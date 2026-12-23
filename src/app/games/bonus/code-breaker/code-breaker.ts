@@ -42,8 +42,8 @@ export class CodeBreaker implements BonusGame {
 
   readonly ruleSet: Rules;
   readonly tries: number;
-  readonly code: readonly number[];
-  readonly guesses: Guess[] = [];
+  code: readonly number[];
+  guesses: Guess[] = [];
   // The row being played, a new array on each change; null for a hole not filled yet.
   current: (number | null)[];
   // The hole the next colour goes in.

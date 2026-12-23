@@ -31,7 +31,6 @@ interface BaseGame extends PlayableGame {
   // Touch layout, when it differs from DEFAULT_TOUCH (4-way D-pad, no button).
   readonly touch?: TouchLayout;
 
-  reset(): void;
   handleKey?(code: string): void;
   // For keys held down, e.g. Brick Breaker's paddle.
   handleKeyUp?(code: string): void;

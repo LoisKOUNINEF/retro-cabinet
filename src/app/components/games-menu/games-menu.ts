@@ -12,7 +12,7 @@ export interface GamesMenuConfig {
   games: MenuLink[];
   // The page being played: its game is marked current.
   currentPath: string;
-  // Called on Random: the path of another game.
+  // The path of another game: Random's link, picked again each time the menu opens.
   randomPath: () => string;
   // The menu covers the board: e.g. pause the game.
   onOpen?: () => void;
@@ -25,6 +25,7 @@ export function createGamesMenu({ home, games, currentPath, randomPath, onOpen }
   import('a11y-elements/overlays/dropdown').catch(() => {});
   const menu = document.createElement('a11y-dropdown') as DropdownElement;
   menu.id = 'game-menu';
+  menu.className = 'game-menu';
   menu.setAttribute('placement', 'bottom-start');
   const item = ({ label, path }: MenuLink): HTMLAnchorElement => {
     const link = document.createElement('a');
@@ -40,18 +41,19 @@ export function createGamesMenu({ home, games, currentPath, randomPath, onOpen }
     if (game.path === currentPath) link.setAttribute('aria-current', 'page');
     return link;
   });
-  const random = item({ label: 'Random', path: '/' });
+  const random = item({ label: 'Random', path: randomPath() });
   random.classList.add('game-menu__random');
-  random.dataset['random'] = '';
   menu.append(...homeLinks, ...gameLinks, random);
-  if (onOpen) menu.addEventListener('a11y-overlay-open', onOpen);
+  menu.addEventListener('a11y-overlay-open', () => {
+    random.href = randomPath();
+    onOpen?.();
+  });
   // In-app navigation for plain clicks; ctrl/shift/middle clicks keep the links' default.
   menu.addEventListener('click', (event: MouseEvent) => {
     const link = (event.target as Element | null)?.closest<HTMLAnchorElement>('[role="menuitem"]');
     if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     if (link.getAttribute('aria-current') === 'page') return;
-    if (link.hasAttribute('data-random')) return Navigation.navigateTo(randomPath());
     Navigation.navigateTo(link.getAttribute('href') ?? '/');
   });
   document.body.append(menu);

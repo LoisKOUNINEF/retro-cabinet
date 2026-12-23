@@ -1,11 +1,10 @@
-import { Navigation, View, html, nutinFor } from '../../../core/index.js';
-import { gameCard } from '../../components/game-card/game-card.js';
+import { Navigation, View, html } from '../../../core/index.js';
+import { gameCard, gameCardList, randomCardPath } from '../../components/game-card/game-card.js';
 import { discoverBonus } from '../../components/reward-notices/reward-notices.js';
 import { CABINET_ICON } from '../../games/icons.js';
-import { BONUS_CARDS, BONUS_RANDOM_CARD, randomBonusPath } from './bonus-cards.js';
+import { BONUS_CARDS } from './bonus-cards.js';
 
 const GAMES_CARD = { title: 'Games', path: '/', icon: CABINET_ICON, plain: true };
-const CARDS = [...BONUS_CARDS, BONUS_RANDOM_CARD];
 
 const template = html`__TEMPLATE_PLACEHOLDER__`;
 
@@ -26,6 +25,6 @@ export class BonusView extends View {
   }
 
   protected _random(): void {
-    Navigation.navigateTo(randomBonusPath());
+    Navigation.navigateTo(randomCardPath(BONUS_CARDS));
   }
 }

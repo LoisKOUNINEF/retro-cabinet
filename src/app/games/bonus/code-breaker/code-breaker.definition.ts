@@ -2,10 +2,10 @@ import { CodeBreakerBoardComponent, type CodeBreakerBoardConfig } from '../../..
 import { choiceOf, type GameOption, type Settings } from '../../options.js';
 import type { Random } from '../../random.js';
 import type { BonusGameDefinition } from '../bonus-game.js';
-import { RULES, describeRules, type Difficulty } from './rules.js';
+import { RULES, describeRules, type CodeDifficulty } from './rules.js';
 import { CodeBreaker } from './code-breaker.js';
 
-export const DIFFICULTY_OPTION: GameOption<Difficulty> = {
+export const CODE_OPTION: GameOption<CodeDifficulty> = {
   key: 'difficulty',
   label: 'Difficulty',
   choices: [
@@ -23,13 +23,13 @@ export const TRIES_OPTION: GameOption<'8' | '10' | '12'> = {
   defaultValue: '10',
 };
 
-export const CODE_BREAKER_OPTIONS: GameOption[] = [DIFFICULTY_OPTION, TRIES_OPTION];
+export const CODE_BREAKER_OPTIONS: GameOption[] = [CODE_OPTION, TRIES_OPTION];
 
 export const codeBreakerGame: BonusGameDefinition<CodeBreaker, CodeBreakerBoardConfig> = {
   id: 'code-breaker',
   options: CODE_BREAKER_OPTIONS,
   create: (settings: Settings, random: Random) => new CodeBreaker({
-    rules: RULES[choiceOf(settings, DIFFICULTY_OPTION)],
+    rules: RULES[choiceOf(settings, CODE_OPTION)],
     tries: Number(choiceOf(settings, TRIES_OPTION)),
     random,
   }),
@@ -52,7 +52,7 @@ export const codeBreakerGame: BonusGameDefinition<CodeBreaker, CodeBreakerBoardC
   // A tally (and the fewest guesses) per difficulty and tries.
   results: {
     kind: 'tally',
-    key: (settings) => `${choiceOf(settings, DIFFICULTY_OPTION)}-${choiceOf(settings, TRIES_OPTION)}`,
+    key: (settings) => `${choiceOf(settings, CODE_OPTION)}-${choiceOf(settings, TRIES_OPTION)}`,
     draws: false,
     best: { label: 'Fewest guesses', score: (game) => game.guesses.length },
   },

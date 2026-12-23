@@ -1,7 +1,7 @@
 import { pick, shuffle, type Random } from '../../random.js';
 import { EMPTY } from './pegs.js';
 
-export type Difficulty = 'easy' | 'normal' | 'hard';
+export type CodeDifficulty = 'easy' | 'normal' | 'hard';
 
 export interface Rules {
   pegs: number;
@@ -11,7 +11,7 @@ export interface Rules {
   empty: boolean;
 }
 
-export const RULES: Record<Difficulty, Rules> = {
+export const RULES: Record<CodeDifficulty, Rules> = {
   easy: { pegs: 4, colours: 6, repeats: false, empty: false },
   normal: { pegs: 4, colours: 6, repeats: true, empty: false },
   hard: { pegs: 5, colours: 8, repeats: true, empty: true },

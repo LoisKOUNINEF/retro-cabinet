@@ -108,7 +108,6 @@ describe('Table Tennis', () => {
 
     expect(near(game.ball.vx, 210)).toBeTruthy();
     expect(near(game.ball.vy, 0)).toBeTruthy();
-    expect(game.hits).toBe(1);
   });
 
   it('returns the ball at 60° off the paddle\'s end', () => {

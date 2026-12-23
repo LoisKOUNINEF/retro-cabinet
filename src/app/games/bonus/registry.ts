@@ -1,5 +1,5 @@
 import type { Sprite } from '../sprites.js';
-import { CODE_BREAKER_ICON, DOTS_AND_BOXES_ICON, MINEFIELD_ICON, NAVAL_BATTLE_ICON, MATCH_FOUR_ICON, MATCHING_PAIRS_ICON, PEG_SOLITAIRE_ICON, WARI_ICON, ALIEN_SMASH_ICON } from './icons.js';
+import { ALIEN_SMASH_ICON, CODE_BREAKER_ICON, DOTS_AND_BOXES_ICON, MATCHING_PAIRS_ICON, MATCH_FOUR_ICON, MINEFIELD_ICON, NAVAL_BATTLE_ICON, PEG_SOLITAIRE_ICON, WARI_ICON } from './icons.js';
 import type { BonusGameDefinition } from './bonus-game.js';
 
 // The bonus cabinet's games, in hub order: the one list its routes, cards and menu are built from.

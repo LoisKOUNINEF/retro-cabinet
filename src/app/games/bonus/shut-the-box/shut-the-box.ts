@@ -5,7 +5,7 @@ import { applyFields, pickFields, type Snapshot } from '../../saving.js';
 import { clickHint, type BonusGame, type ClickHints } from '../bonus-game.js';
 import { digitFrom } from '../digit-key.js';
 import { AI_DELAY_MS } from '../turns.js';
-import { canComplete, combinations, matchChance, rollDie } from './dice.js';
+import { canComplete, combinations, matchChance, rollDie, sum } from './dice.js';
 
 // The dice roll this long before they land.
 export const ROLL_MS = 600;
@@ -28,8 +28,6 @@ export interface ShutTheBoxOptions {
   random: Random;
 }
 
-const sum = (numbers: readonly number[]) => numbers.reduce((total, n) => total + n, 0);
-
 // Of the sets adding up to the roll, the AI shuts the one with the highest tile (they're the
 // hardest to shut later), then the one with the fewest tiles.
 export function aiChoice(open: readonly number[], total: number): number[] | null {
@@ -37,13 +35,13 @@ export function aiChoice(open: readonly number[], total: number): number[] | nul
   return ranked[0] ?? null;
 }
 
+// Saved on the player's turn (the AI plays its whole turn after the player's, to the round's end).
+const SAVED_FIELDS = ['shut', 'turn', 'phase', 'dice', 'selected', 'cursor'];
+
 // A round of Shut the Box: roll two dice, shut open tiles adding up to their total, again and
 // again until no open tiles add up to the roll. The tiles left open are the score, lower being
 // better; shutting them all wins at once. Solo, a round is won only by shutting the box; against
 // the AI, it then plays its own turn on its own box, and the lower score wins.
-// Saved on the player's turn (the AI plays its whole turn after the player's, to the round's end).
-const SAVED_FIELDS = ['shut', 'turn', 'phase', 'dice', 'selected', 'cursor'];
-
 export class ShutTheBox implements BonusGame {
   // One die only with its option.
   get clickHints(): ClickHints {
@@ -75,7 +73,7 @@ export class ShutTheBox implements BonusGame {
   readonly vs: boolean;
   readonly oneDie: boolean;
   // Each side's tiles: shut[side][n - 1] for tile n.
-  readonly shut: Record<Side, boolean[]>;
+  shut: Record<Side, boolean[]>;
   turn: Side = 'player';
   phase: Phase = 'roll';
   // The last roll's dice, 0 for a die still rolling; empty before the first roll.

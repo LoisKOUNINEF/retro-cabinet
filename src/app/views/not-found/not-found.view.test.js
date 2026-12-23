@@ -9,6 +9,7 @@ describe('NotFoundView', () => {
     view.render();
 
     expect(view.documentTitle()).toBe('Page not found');
+    expect($('.not-found__home').textContent).toBe('Go to the home page');
     const dopefish = $('.not-found__dopefish');
     expect(dopefish.getAttribute('aria-label')).toBe('Dopefish lives!');
     expect(dopefish.querySelector('img').getAttribute('src')).toBe('/assets/images/dopefish.png');

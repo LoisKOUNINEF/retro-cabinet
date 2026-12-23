@@ -16,8 +16,8 @@ $frightened-flash: (ghost-face("rgb(255,0,0)"), rgb(255, 255, 255));
 .game-board__cell {
   &--wall { background: rgb(33, 33, 222); }
   &--door { background: linear-gradient(transparent 40%, rgb(255, 184, 222) 40% 60%, transparent 60%), #000; }
-  &--pellet { background: radial-gradient(circle, rgb(255, 184, 151) 15%, #000 18%); }
-  &--power { background: radial-gradient(circle, rgb(255, 184, 151) 40%, #000 45%); }
+  &--pellet { background: radial-gradient(circle, rgb(255, 184, 151) 15%, var(--board) 18%); }
+  &--power { background: radial-gradient(circle, rgb(255, 184, 151) 40%, var(--board) 45%); }
 
   $runner: rgb(255, 255, 0);
   &--runner-right { @include mixins.shape($runner, 50%, polygon(0 0, 100% 0, 100% 30%, 50% 50%, 100% 70%, 100% 100%, 0 100%)); }

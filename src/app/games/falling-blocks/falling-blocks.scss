@@ -13,8 +13,11 @@
     }
   }
 
-  &[class*='--blocks-'][class*='-flash'] {
-    animation: cell-flash 0.1s steps(1) infinite alternate;
+  // With reduced motion, an outline instead (components/game-board).
+  @media (prefers-reduced-motion: no-preference) {
+    &[class*='--blocks-'][class*='-flash'] {
+      animation: cell-flash 0.1s steps(1) infinite alternate;
+    }
   }
 
   // Game over: the well fills up with grey blocks, as on the Game Boy.
@@ -40,8 +43,4 @@
     inset var(--bevel) var(--bevel) rgba(255, 255, 255, 0.45),
     inset calc(-1 * var(--bevel)) calc(-1 * var(--bevel)) rgba(0, 0, 0, 0.35),
     0 0 calc(var(--cell-size) / 3) var(--block-glow);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .game-board__cell[class*='-flash'] { animation: none; }
 }

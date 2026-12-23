@@ -11,7 +11,7 @@ import { isTouchDevice } from '../../components/touch-device.js';
 import { TouchControlsComponent } from '../../components/touch-controls/touch-controls.component.js';
 import { GameLoop } from '../../games/game-loop.js';
 import { isPageKey } from '../keyboard.js';
-import { pausedText, playAction, readyText, toggleLabel } from '../play-texts.js';
+import { newScoreText, pausedText, playAction, readyText, toggleLabel } from '../play-texts.js';
 import { SavedGameSlot } from '../saved-game.js';
 import type { Game, GameDefinition } from '../../games/game.js';
 import type { Grid } from '../../games/cells.js';
@@ -80,6 +80,7 @@ export class GameView extends View {
 
   override registerChildren(): Nutin.ComponentConfig[] {
     const { width, height } = this._game;
+    const label = `${this._game.title} board`;
     const touch = this._game.touch ?? DEFAULT_TOUCH;
     const mouse = this._game.handleMouseMove || this._game.handleMouseDown || this._game.handleMouseWheel ? this._input.mouse : undefined;
     const children: Nutin.ComponentConfig[] = [{
@@ -88,8 +89,8 @@ export class GameView extends View {
       keep: `${width}x${height}:${mouse ? 'mouse' : ''}`,
       // Canvas games draw themselves; grid games are painted cell by cell.
       factory: (el) => this._game.kind === 'canvas'
-        ? this._canvas = new GameCanvasComponent(el, { width, height, mouse })
-        : this._board = new GameBoardComponent(el, { width, height, mouse }),
+        ? this._canvas = new GameCanvasComponent(el, { width, height, label, mouse })
+        : this._board = new GameBoardComponent(el, { width, height, label, mouse }),
     }, {
       selector: 'play',
       // New rules or key hints (an option changed them, e.g. auto-fire) need new controls.
@@ -132,7 +133,7 @@ export class GameView extends View {
     if (preview) children.push({
       selector: 'preview',
       keep: 'preview',
-      factory: (el) => this._preview = new GameBoardComponent(el, { width: preview[0]?.length ?? 0, height: preview.length }),
+      factory: (el) => this._preview = new GameBoardComponent(el, { width: preview[0]?.length ?? 0, height: preview.length, label: 'Next' }),
     });
     return children;
   }
@@ -190,17 +191,13 @@ export class GameView extends View {
       currentPath: gamePath(this._definition.id as GameId),
       randomPath: () => gamePath(pick(GAMES.filter(({ id }) => id !== this._definition.id), cryptoRandom).id),
       // The menu covers the board: the game pauses first, as with the HUD drawer.
-      onOpen: () => {
-        this.pause();
-        this.update();
-      },
+      onOpen: () => this.pause(),
     });
   }
 
   // The drawer covers the board: the game pauses first.
   protected _openHud(): void {
     this.pause();
-    this.update();
     this._hud.open();
   }
 
@@ -218,21 +215,15 @@ export class GameView extends View {
   private readonly _onKeyup = (event: KeyboardEvent): void => this._input.keyUp(event);
 
   // Window blur, hidden tab (which doesn't always blur the window) or closed page.
-  private readonly _onBlur = (): void => {
-    this.pause();
-    this.update();
-  };
+  private readonly _onBlur = (): void => this.pause();
 
   // Every pause saves a game in progress.
   private pause(): void {
     this._loop.pause();
     this._input.stop();
     this._touch?.reset();
-    this.save();
-  }
-
-  private save(): void {
     if (this._started) this._saved.save(this._game, this._settings);
+    this.update();
   }
 
   // One function for the options box, so its config stays the same between ticks.
@@ -257,22 +248,17 @@ export class GameView extends View {
     this.updateScores();
   }
 
+  // Starts, pauses or resumes; a finished game starts over.
   private togglePlay(): void {
-    if (this._game.isOver) {
-      this._game.reset();
-      this._finished = false;
-      this._rank = null;
-      this.updateScores();
-    }
+    // First: a game ended by a key press is over before its loop stops.
+    if (this._game.isOver) this.startNewGame();
+    if (this._loop.isRunning) return this.pause();
     this._started = true;
     this._restored = false;
-    if (this._loop.isRunning) this.pause();
-    else {
-      this._loop.start();
-      // Auto-fire: the touch controls or the keyboard keep the action key pressed.
-      if (isTouchDevice()) this._touch?.resume();
-      else this._input.resumeFire();
-    }
+    this._loop.start();
+    // Auto-fire: the touch controls or the keyboard keep the action key pressed.
+    if (isTouchDevice()) this._touch?.resume();
+    else this._input.resumeFire();
     this.update();
   }
 
@@ -364,10 +350,7 @@ export class GameView extends View {
   }
 
   private statusText(): string {
-    if (this._game.isOver) {
-      const highScore = this._rank === null ? '' : ` - New high score!`;
-      return `Game over${highScore}`;
-    }
+    if (this._game.isOver) return ['Game over', newScoreText(this._rank)].filter(Boolean).join(' - ');
     if (this._loop.isRunning) return `Playing - ${playAction()} to pause`;
     if (this._restored) return readyText('resume');
     if (this._started) return pausedText();

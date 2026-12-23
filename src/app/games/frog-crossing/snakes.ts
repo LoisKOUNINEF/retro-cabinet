@@ -10,7 +10,6 @@ const SNAKE_LOG = 1;
 // Along the median: x is the snake's left end.
 export interface MedianSnake {
   x: number;
-  direction: Direction;
 }
 
 // On log `object`: `along` px from the log's left end.
@@ -25,14 +24,13 @@ export interface SnakeRects {
   tail: Rect;
 }
 
-export const newMedianSnake = (): MedianSnake => ({ x: -SNAKE_LENGTH, direction: 1 });
+export const newMedianSnake = (): MedianSnake => ({ x: -SNAKE_LENGTH });
 export const newLogSnake = (): LogSnake => ({ object: SNAKE_LOG, along: 0, direction: 1 });
 
-// It leaves one edge and comes back in at the other.
-export function moveMedianSnake({ x, direction }: MedianSnake, seconds: number): MedianSnake {
-  const next = x + direction * SNAKE_SPEED * seconds;
-  if (next > WIDTH) return { x: -SNAKE_LENGTH, direction };
-  return { x: next < -SNAKE_LENGTH ? WIDTH : next, direction };
+// It goes right, leaves the field and comes back in on the left.
+export function moveMedianSnake({ x }: MedianSnake, seconds: number): MedianSnake {
+  const next = x + SNAKE_SPEED * seconds;
+  return { x: next > WIDTH ? -SNAKE_LENGTH : next };
 }
 
 // It crawls to and fro along its log, which carries it.
@@ -49,7 +47,7 @@ function snakeRects(x: number, y: number, direction: Direction): SnakeRects {
   return direction === 1 ? { head: right, tail: left } : { head: left, tail: right };
 }
 
-export const medianSnakeRects = ({ x, direction }: MedianSnake): SnakeRects => snakeRects(x, MEDIAN_ROW * TILE, direction);
+export const medianSnakeRects = ({ x }: MedianSnake): SnakeRects => snakeRects(x, MEDIAN_ROW * TILE, 1);
 
 // Twice while its log crosses an edge, once on each part.
 export const logSnakeRects = ({ object, along, direction }: LogSnake, logs: readonly LaneRect[]): SnakeRects[] =>

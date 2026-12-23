@@ -1,3 +1,5 @@
+@use "mixins";
+
 .peg-solitaire {
   // Square cells filling the stage, above the Undo button.
   --cell: min(
@@ -30,7 +32,7 @@
   padding: 0;
   border: 3px solid var(--border);
   border-radius: 50%;
-  background: #000;
+  background: var(--board);
   cursor: pointer;
   touch-action: manipulation;
 
@@ -71,7 +73,7 @@
     border-style: dashed;
 
     &:hover {
-      background: color-mix(in srgb, var(--primary) 25%, #000);
+      background: color-mix(in srgb, var(--primary) 25%, var(--board));
     }
   }
 
@@ -87,18 +89,7 @@
 }
 
 .peg-solitaire__undo {
-  padding: 0.5rem 1rem;
-  border: 3px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface-elevated);
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-
-  &:disabled {
-    cursor: default;
-    opacity: 0.6;
-  }
+  @include mixins.board-button;
 
   &:not(:disabled):hover {
     border-color: var(--text-secondary);

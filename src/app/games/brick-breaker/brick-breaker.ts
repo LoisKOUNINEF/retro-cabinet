@@ -1,6 +1,6 @@
 import type { CanvasGame, GameDefinition } from '../game.js';
 import { isFireKey, FIRE_KEYS, type KeyHint, type MouseButton, type TouchLayout } from '../controls.js';
-import { clamp, stepCount, overlaps, rotate, withSpeed, type Rect } from '../geometry.js';
+import { clamp, stepCount, overlaps, rotateVelocity, withSpeed, type Rect } from '../geometry.js';
 import { levelFrom, levelOption } from '../levels.js';
 import { isOn, livesFrom, livesOption, onOff } from '../options.js';
 import { cryptoRandom, pick, type Random } from '../random.js';
@@ -327,8 +327,8 @@ export class BrickBreaker implements CanvasGame {
     const ball = this.balls.find((b) => !b.stuck);
     if (!ball) return;
     this.balls.push(
-      { ...ball, ...rotate(ball, MULTI_BALL_ANGLE) },
-      { ...ball, ...rotate(ball, -MULTI_BALL_ANGLE) },
+      { ...ball, ...rotateVelocity(ball, MULTI_BALL_ANGLE) },
+      { ...ball, ...rotateVelocity(ball, -MULTI_BALL_ANGLE) },
     );
   }
 }

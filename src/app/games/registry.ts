@@ -2,7 +2,7 @@ import type { GameDefinition } from './game.js';
 
 // The cabinet's games, in home-page order: the one list routes and home cards are built from.
 // Each game's code stays behind its import() and loads on the first visit to its page.
-// The bonus game isn't one of them: it has its own view and route.
+// The bonus games aren't among them: they have their own registry (bonus/registry.ts), view and routes.
 export const GAMES = [
   { id: 'falling-blocks', title: 'Falling Blocks', load: () => import('./falling-blocks/falling-blocks.js').then((m) => m.fallingBlocksGame) },
   { id: 'maze-chase', title: 'Maze Chase', load: () => import('./maze-chase/maze-chase.js').then((m) => m.mazeChaseGame) },

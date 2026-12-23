@@ -1,4 +1,3 @@
-@use "variables" as *;
 @use "fonts";
 
 // css reset
@@ -39,6 +38,15 @@ em, i {
   --error-text: #E87878;
   --border: #393D47;
   --bg-stage: #050607;
+  // The boards' own background.
+  --board: #000;
+  // Over the page, behind a drawer.
+  --overlay: rgba(0, 0, 0, 0.6);
+  // A second player's colour (Match Four, Dots and Boxes).
+  --yellow: #FFD54A;
+  // Before the current item of a menu. Here because only this file, first in the built CSS, can hold
+  // a non-ASCII character (see src/app/styles.test.js).
+  --current-mark: "▶ ";
   --font-primary: 'Overpass Mono', ui-monospace, monospace;
   --font-secondary: 'Share Tech Mono', 'Overpass Mono', monospace;
   --font-display: Manaspace, 'Share Tech Mono', monospace;

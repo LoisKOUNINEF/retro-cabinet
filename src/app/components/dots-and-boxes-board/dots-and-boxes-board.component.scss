@@ -5,7 +5,7 @@
   --dot: var(--unit);
   --box: calc(6 * var(--unit));
   --you: var(--primary);
-  --ai: #FFD54A;
+  --ai: var(--yellow);
   display: grid;
   grid-template-columns: repeat(var(--n), var(--dot) var(--box)) var(--dot);
   grid-template-rows: repeat(var(--n), var(--dot) var(--box)) var(--dot);

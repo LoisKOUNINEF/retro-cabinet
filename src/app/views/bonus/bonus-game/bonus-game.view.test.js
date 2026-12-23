@@ -326,7 +326,7 @@ describe('BonusGameView', () => {
   });
 
   it('starts over on a corrupt save, or one whose options are outdated', () => {
-    storage().saveGame('wari', { version: 7, settings: {}, state: { nope: true }, savedAt: '' });
+    storage().saveGame('wari', { version: 7, settings: {}, state: { nope: true } });
     open();
     expect(seeds()).toEqual(FRESH);
     expect(saved()).toBe(null);

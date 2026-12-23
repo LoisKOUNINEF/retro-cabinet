@@ -67,7 +67,7 @@ export function aiTarget(difficulty: Difficulty, ball: Ball, error: number, reac
 
 // What a save keeps (held keys and the random source never are).
 const SAVED_FIELDS = [
-  'ball', 'playerY', 'aiY', 'playerPoints', 'aiPoints', 'score', 'isOver', 'serveMs', 'servingTo', 'aiError', 'hits',
+  'ball', 'playerY', 'aiY', 'playerPoints', 'aiPoints', 'score', 'isOver', 'serveMs', 'servingTo', 'aiError',
   'aiReactMs',
 ];
 
@@ -79,9 +79,9 @@ export interface TableTennisOptions {
 export class TableTennis implements CanvasGame {
   get rules(): string[] {
     return [
-      'Goal: first to 11 points wins.',
+      `Goal: first to ${WIN_POINTS} points wins.`,
       'Where the ball hits your paddle sets its angle; it speeds up with each hit.',
-      `Each point scores 100; winning adds ${WIN_BONUS[this.difficulty]}.`,
+      `Each point scores ${POINT_SCORE}; winning adds ${WIN_BONUS[this.difficulty]}.`,
     ];
   }
 
@@ -111,8 +111,6 @@ export class TableTennis implements CanvasGame {
   servingTo: 'player' | 'ai' = 'ai';
   // The AI's aiming mistake, re-rolled for each ball heading its way.
   aiError = 0;
-  // Paddle hits since the serve: each one speeds the ball up.
-  hits = 0;
   // The AI's reaction time left before it starts tracking an incoming ball.
   aiReactMs = 0;
   private readonly _input = new PaddleInput('ArrowUp', 'ArrowDown');
@@ -198,7 +196,6 @@ export class TableTennis implements CanvasGame {
   private prepareServe(): void {
     this.ball = { x: WIDTH / 2, y: HEIGHT / 2, vx: 0, vy: 0 };
     this.serveMs = SERVE_MS;
-    this.hits = 0;
   }
 
   private serve(): void {
@@ -245,7 +242,6 @@ export class TableTennis implements CanvasGame {
     const speed = Math.min(Math.hypot(this.ball.vx, this.ball.vy) * SPEED_UP, MAX_SPEED);
     Object.assign(this.ball, paddleReturn(this.ball.y, paddleY, speed, direction));
     this.ball.x = paddleX + direction * (PADDLE_WIDTH + BALL_SIZE) / 2;
-    this.hits += 1;
     if (direction === 1) this.primeAi();
   }
 

@@ -5,12 +5,14 @@ import { listenMouse, type MouseHandlers } from '../mouse.js';
 export interface GameBoardConfig {
   width: number;
   height: number;
+  // What screen readers call it.
+  label: string;
   // Mouse controls, for games that have them.
   mouse?: MouseHandlers;
 }
 
-const templateFn = ({ width, height }: GameBoardConfig) =>
-  html`<div class="game-board">${Array.from({ length: width * height }, () => html`<div class="game-board__cell"></div>`)}</div>`;
+const templateFn = ({ width, height, label }: GameBoardConfig) =>
+  html`<div class="game-board" role="img" aria-label="${label}">${Array.from({ length: width * height }, () => html`<div class="game-board__cell"></div>`)}</div>`;
 
 // Rendered once; every tick, paint() only swaps cell classes. The cells are deliberately
 // not a catalog: hundreds of them repaint many times a second, which one component per

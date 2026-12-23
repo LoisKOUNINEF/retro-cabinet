@@ -35,7 +35,7 @@ export class Minefield implements BonusGame {
   readonly rows: number;
   readonly columns: number;
   readonly mines: number;
-  readonly cells: MineCell[];
+  cells: MineCell[];
   cursor: number;
   // ms since the first dig, until the round ends.
   elapsed = 0;

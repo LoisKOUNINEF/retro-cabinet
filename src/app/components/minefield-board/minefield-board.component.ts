@@ -1,4 +1,5 @@
 import { html } from '../../../core/index.js';
+import { cellNameAt } from '../../games/bonus/grid.js';
 import type { CellState } from '../../games/bonus/minefield/rules.js';
 import type { GridLayout } from '../../games/bonus/grid.js';
 import { gridLayoutOf } from '../grid-layout.js';
@@ -35,9 +36,9 @@ const VIEW_LABEL: Record<Exclude<MinefieldView, 'open'>, string> = {
   wrong: 'wrong flag, no mine',
 };
 
-// "C4: 3 mines around": rows A, B, C… from the top, columns from 1.
+// "C4: 3 mines around": see cellName.
 function cellLabel(index: number, columns: number, view: MinefieldView, count: number): string {
-  const name = `${String.fromCharCode(65 + Math.floor(index / columns))}${(index % columns) + 1}`;
+  const name = cellNameAt(index, columns);
   if (view !== 'open') return `${name}: ${VIEW_LABEL[view]}`;
   return `${name}: ${count ? `${count} ${count === 1 ? 'mine' : 'mines'} around` : 'empty'}`;
 }

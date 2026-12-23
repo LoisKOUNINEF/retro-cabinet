@@ -4,7 +4,7 @@ import { SAVE_VERSION, type Snapshot } from '../../games/saving.js';
 import type { Tally, TallyResult } from '../../games/results.js';
 
 const PREFIX = 'retro-cabinet';
-const MAX_SCORES = 5;
+export const MAX_SCORES = 5;
 
 export interface ScoreEntry {
   score: number;
@@ -17,7 +17,6 @@ export interface SavedGame {
   version: number;
   settings: Settings;
   state: Snapshot;
-  savedAt: string;
 }
 
 // How the bonus games were earned: by scores (dedicated, enthusiast) or found by the player (explorer).
