@@ -1,4 +1,5 @@
-import { ARROW_DIRECTIONS, clamp } from '../game.js';
+import { ARROW_DIRECTIONS } from '../controls.js';
+import { clamp } from '../geometry.js';
 
 // How a board's grid is shown: its columns, filled one after the other when byColumn, else row by row.
 export interface GridLayout {

@@ -1,4 +1,5 @@
-import { pick, type Random, type Difficulty } from '../../game.js';
+import type { Difficulty } from '../../options.js';
+import { pick, type Random } from '../../random.js';
 import { MISTAKE_CHANCE } from '../turns.js';
 import { Board, other, type Player } from './board.js';
 

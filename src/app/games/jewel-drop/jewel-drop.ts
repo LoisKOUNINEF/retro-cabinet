@@ -1,7 +1,11 @@
-import {
-  clamp, applyFields, cryptoRandom, FIRE_KEYS, isFireKey, isOn, levelFrom, levelOption, levelSpeed, onOff, pick, pickFields,
-  type GridGame, type GameDefinition, type Grid, type KeyHint, type MouseButton, type MouseWheel, type Random, type Snapshot,
-} from '../game.js';
+import type { GridGame, GameDefinition } from '../game.js';
+import type { Grid } from '../cells.js';
+import { FIRE_KEYS, isFireKey, type KeyHint, type MouseButton, type MouseWheel } from '../controls.js';
+import { clamp } from '../geometry.js';
+import { levelFrom, levelOption, levelSpeed } from '../levels.js';
+import { isOn, onOff } from '../options.js';
+import { cryptoRandom, pick, type Random } from '../random.js';
+import { applyFields, pickFields, type Snapshot } from '../saving.js';
 import { DROP_REPEAT, fallingTouch, keyOfButton, keyOfWheel } from '../falling-controls.js';
 
 const WIDTH = 6;

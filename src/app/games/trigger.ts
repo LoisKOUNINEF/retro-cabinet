@@ -1,4 +1,4 @@
-import type { KeyHint, MouseButton, TouchLayout } from './game.js';
+import type { KeyHint, MouseButton, TouchLayout } from './controls.js';
 
 // The left mouse button, among the keys held to fire.
 const MOUSE = 'Mouse';

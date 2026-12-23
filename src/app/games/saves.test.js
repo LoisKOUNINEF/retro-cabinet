@@ -1,4 +1,4 @@
-import { defaultSettings } from '#root/dist/src/app/games/game.js';
+import { defaultSettings } from '#root/dist/src/app/games/options.js';
 import { brickBreakerGame } from '#root/dist/src/app/games/brick-breaker/brick-breaker.js';
 import { spaceRocksGame } from '#root/dist/src/app/games/space-rocks/space-rocks.js';
 import { jewelDropGame } from '#root/dist/src/app/games/jewel-drop/jewel-drop.js';

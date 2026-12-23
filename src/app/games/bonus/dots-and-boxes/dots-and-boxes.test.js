@@ -1,4 +1,5 @@
-import { CHAIN_DELAY_MS, DotsAndBoxes, dotsAndBoxesGame } from '#root/dist/src/app/games/bonus/dots-and-boxes/dots-and-boxes.js';
+import { CHAIN_DELAY_MS, DotsAndBoxes } from '#root/dist/src/app/games/bonus/dots-and-boxes/dots-and-boxes.js';
+import { dotsAndBoxesGame } from '#root/dist/src/app/games/bonus/dots-and-boxes/dots-and-boxes.definition.js';
 import { AI_DELAY_MS } from '#root/dist/src/app/games/bonus/turns.js';
 
 const round = (overrides = {}) => new DotsAndBoxes({ size: 3, difficulty: 'medium', aiFirst: false, random: () => 0.5, ...overrides });

@@ -1,4 +1,4 @@
-import type { Rect, Velocity } from '../game.js';
+import type { Rect, Velocity } from '../geometry.js';
 import { bounceAngle } from '../paddle.js';
 
 export const BALL_RADIUS = 2.5;

@@ -1,5 +1,5 @@
 import { SpaceRocks, spaceRocksGame, wrappedDistance } from '#root/dist/src/app/games/space-rocks/space-rocks.js';
-import { defaultSettings } from '#root/dist/src/app/games/game.js';
+import { defaultSettings } from '#root/dist/src/app/games/options.js';
 
 const near = (a, b, tolerance = 1e-6) => Math.abs(a - b) < tolerance;
 const speedOf = ({ vx, vy }) => Math.hypot(vx, vy);

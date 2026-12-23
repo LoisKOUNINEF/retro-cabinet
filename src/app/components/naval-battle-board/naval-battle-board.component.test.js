@@ -7,6 +7,9 @@ const config = (overrides = {}) => ({
   ownShots: [],
   enemyShips: [],
   enemyShots: Array(100).fill(null),
+  ownSunk: [],
+  enemySunk: [],
+  nextShip: 'battleship',
   preview: { cells: [44, 45, 46, 47], fits: true },
   lastShot: null,
   cursor: 44,
@@ -108,7 +111,7 @@ describe('NavalBattleBoardComponent', () => {
     enemyShots[12] = 'miss';
     const ownShots = Array(100).fill(null);
     ownShots[0] = 'hit';
-    board.update(config({ ...battle, ownShots, enemyShots, enemyShips: [{ id: 'destroyer', cells: [10, 11] }], lastShot: { side: 'ai', cell: 0 } }));
+    board.update(config({ ...battle, ownShots, enemyShots, enemyShips: [{ id: 'destroyer', cells: [10, 11] }], enemySunk: ['destroyer'], lastShot: { side: 'ai', cell: 0 } }));
     expect(enemy(99)).toBe(untouched);
     expect(enemy(10).getAttribute('aria-label')).toBe('B1: their Destroyer, sunk');
     expect(enemy(10).classList.contains('naval__cell--sunk')).toBeTruthy();

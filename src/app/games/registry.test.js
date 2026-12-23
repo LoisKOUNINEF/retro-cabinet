@@ -1,5 +1,5 @@
 import { GAMES, gamePath } from '#root/dist/src/app/games/registry.js';
-import { defaultSettings } from '#root/dist/src/app/games/game.js';
+import { defaultSettings } from '#root/dist/src/app/games/options.js';
 import { appRoutes } from '#root/dist/src/app/routes.js';
 
 describe('Game registry', () => {

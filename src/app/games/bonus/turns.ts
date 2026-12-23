@@ -1,4 +1,4 @@
-import type { GameOption } from '../game.js';
+import type { GameOption } from '../options.js';
 
 // What the bonus games played in turns against an AI share.
 

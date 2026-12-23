@@ -1,5 +1,5 @@
 import { BonusGameView } from '#root/dist/src/app/views/bonus/bonus-game/bonus-game.view.js';
-import { pegSolitaireGame } from '#root/dist/src/app/games/bonus/peg-solitaire/peg-solitaire.js';
+import { pegSolitaireGame } from '#root/dist/src/app/games/bonus/peg-solitaire/peg-solitaire.definition.js';
 import { PersistenceService } from '#root/dist/src/app/services/persistence/persistence.service.js';
 
 const hole = (index) => $(`.peg-solitaire__hole[data-index="${index}"]`);

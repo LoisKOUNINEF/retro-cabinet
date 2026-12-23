@@ -1,5 +1,5 @@
 import { BonusGameView } from '#root/dist/src/app/views/bonus/bonus-game/bonus-game.view.js';
-import { dotsAndBoxesGame } from '#root/dist/src/app/games/bonus/dots-and-boxes/dots-and-boxes.js';
+import { dotsAndBoxesGame } from '#root/dist/src/app/games/bonus/dots-and-boxes/dots-and-boxes.definition.js';
 import { AI_DELAY_MS } from '#root/dist/src/app/games/bonus/turns.js';
 import { PersistenceService } from '#root/dist/src/app/services/persistence/persistence.service.js';
 

@@ -1,5 +1,5 @@
 import type { GameCard } from '../../components/game-card/game-card.js';
-import { cryptoRandom, pick, type Random } from '../../games/game.js';
+import { cryptoRandom, pick, type Random } from '../../games/random.js';
 import { ICONS } from '../../games/icons.js';
 import { GAMES, gamePath } from '../../games/registry.js';
 

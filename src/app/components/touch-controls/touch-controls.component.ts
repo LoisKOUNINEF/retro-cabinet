@@ -1,7 +1,8 @@
 import { Component, html, nutinIf } from '../../../core/index.js';
-import type { StickDirection, TouchLayout } from '../../games/game.js';
+import { DIRECTION_CODES, type StickDirection, type TouchLayout } from '../../games/controls.js';
 import { CrossButtonComponent, type CrossButton } from './cross-button/cross-button.component.js';
-import { DIRECTION_CODES, STICK_RADIUS, capture, listenPointer, stickDirection } from './stick.js';
+import { capture, listenPointer } from '../pointer.js';
+import { StickComponent } from './stick/stick.component.js';
 
 export interface TouchHandlers {
   press(code: string): void;
@@ -19,9 +20,7 @@ const templateFn = (layout: TouchLayout, button = sideButton(layout)) => html`__
 // pad alone, centred. They send the same key codes as the keyboard: games don't know the difference.
 // Each control follows its own finger, so moving and firing work at the same time.
 export class TouchControlsComponent extends Component<HTMLElement, TouchLayout> {
-  private _stickPointer: number | null = null;
-  private _direction: StickDirection | null = null;
-  private _repeat: ReturnType<typeof setInterval> | null = null;
+  private _stick: StickComponent | null = null;
   private _actionPointer: number | null = null;
   // Auto-fire is holding the action key down.
   private _firing = false;
@@ -61,9 +60,7 @@ export class TouchControlsComponent extends Component<HTMLElement, TouchLayout> 
 
   // Lets go of everything: called when the game pauses, so no key stays held.
   reset(): void {
-    this._stickPointer = null;
-    this.setDirection(null);
-    this.moveKnob(0, 0);
+    this._stick?.reset();
     this.releaseAction();
     this.ceaseFire();
     this._crossRepeats.forEach((_, code) => this.stopCrossRepeat(code));
@@ -72,8 +69,16 @@ export class TouchControlsComponent extends Component<HTMLElement, TouchLayout> 
   }
 
   override registerChildren(): Nutin.ComponentConfig[] {
-    const { pad, directions, action } = this.config;
-    if (pad === 'stick') return [];
+    const { pad, directions, repeatMs, action } = this.config;
+    if (pad === 'stick') return [{
+      selector: 'stick',
+      factory: (el) => this._stick = new StickComponent(el, {
+        directions,
+        repeatMs,
+        press: (code) => this.handlers.press(code),
+        release: (code) => this.handlers.release(code),
+      }),
+    }];
     const buttons = directions.map((direction): CrossButton => ({
       direction, code: DIRECTION_CODES[direction], label: ARROWS[direction], name: direction, press: this.crossPress, release: this.crossRelease,
     }));
@@ -91,86 +96,16 @@ export class TouchControlsComponent extends Component<HTMLElement, TouchLayout> 
 
   protected override onAfterRender(): void {
     super.onAfterRender();
-    // The D-pad buttons bind their own (CrossButtonComponent).
-    const stick = this.element.querySelector<HTMLElement>('.touch-controls__stick');
+    // The stick and the D-pad buttons bind their own.
     const action = this.element.querySelector<HTMLElement>('.touch-controls__action');
-    if (stick) {
-      this.on(stick, 'pointerdown', this.onStickDown);
-      this.on(stick, 'pointermove', this.onStickMove);
-      this.on(stick, 'pointerup', this.onStickUp);
-      this.on(stick, 'pointercancel', this.onStickUp);
-    }
-    if (action) {
-      this.on(action, 'pointerdown', this.onActionDown);
-      this.on(action, 'pointerup', this.onActionUp);
-      this.on(action, 'pointercancel', this.onActionUp);
-    }
+    if (!action) return;
+    listenPointer(this.eventListeners, action, 'pointerdown', (event) => this.onActionDown(event));
+    listenPointer(this.eventListeners, action, 'pointerup', (event) => this.onActionUp(event));
+    listenPointer(this.eventListeners, action, 'pointercancel', (event) => this.onActionUp(event));
   }
 
   protected override onBeforeDestroy(): void {
-    this.stopRepeat();
     this._crossRepeats.forEach((_, code) => this.stopCrossRepeat(code));
-  }
-
-  private on(element: HTMLElement, type: string, handler: (event: PointerEvent) => void): void {
-    listenPointer(this.eventListeners, element, type, (event) => handler.call(this, event));
-  }
-
-  private onStickDown(event: PointerEvent): void {
-    if (this._stickPointer !== null) return;
-    event.preventDefault();
-    this._stickPointer = event.pointerId;
-    capture(event);
-    this.followFinger(event);
-  }
-
-  private onStickMove(event: PointerEvent): void {
-    if (event.pointerId === this._stickPointer) this.followFinger(event);
-  }
-
-  private onStickUp(event: PointerEvent): void {
-    if (event.pointerId !== this._stickPointer) return;
-    this._stickPointer = null;
-    this.setDirection(null);
-    this.moveKnob(0, 0);
-  }
-
-  private followFinger(event: PointerEvent): void {
-    const stick = this.element.querySelector<HTMLElement>('.touch-controls__stick');
-    if (!stick) return;
-    const rect = stick.getBoundingClientRect();
-    const dx = event.clientX - (rect.left + rect.width / 2);
-    const dy = event.clientY - (rect.top + rect.height / 2);
-    this.moveKnob(dx, dy);
-    this.setDirection(stickDirection(dx, dy, this.config.directions));
-  }
-
-  // The knob follows the finger, held inside the base.
-  private moveKnob(dx: number, dy: number): void {
-    const knob = this.element.querySelector<HTMLElement>('.touch-controls__knob');
-    const distance = Math.hypot(dx, dy);
-    const scale = distance > STICK_RADIUS ? STICK_RADIUS / distance : 1;
-    const [x, y] = [Math.round(dx * scale), Math.round(dy * scale)];
-    knob?.style.setProperty('transform', distance ? `translate(${x}px, ${y}px)` : '');
-    this.element.querySelector('.touch-controls__stick')?.classList.toggle('touch-controls__stick--active', distance > 0);
-  }
-
-  // Key down on entering a direction, key up on leaving it; repeated while held if the game asks.
-  private setDirection(direction: StickDirection | null): void {
-    if (direction === this._direction) return;
-    this.stopRepeat();
-    if (this._direction) this.handlers.release(DIRECTION_CODES[this._direction]);
-    this._direction = direction;
-    if (!direction) return;
-
-    const code = DIRECTION_CODES[direction];
-    this.handlers.press(code);
-    if (this.config.repeatMs) this._repeat = setInterval(() => this.handlers.press(code), this.config.repeatMs);
-  }
-
-  private stopRepeat(): void {
-    if (this._repeat !== null) clearInterval(this._repeat);
-    this._repeat = null;
   }
 
   private stopCrossRepeat(code: string): void {

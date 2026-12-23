@@ -1,5 +1,5 @@
 import { JewelDrop, jewelDropGame, FLASH_MS, SHATTER_MS } from '#root/dist/src/app/games/jewel-drop/jewel-drop.js';
-import { defaultSettings } from '#root/dist/src/app/games/game.js';
+import { defaultSettings } from '#root/dist/src/app/games/options.js';
 
 const COLOUR_OF = { r: 'red', o: 'orange', y: 'yellow', g: 'green', b: 'blue', p: 'purple', m: 'magic' };
 

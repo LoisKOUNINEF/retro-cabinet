@@ -1,7 +1,7 @@
 import { html, nutinIf } from '../../../core/index.js';
-import type { KeyHint } from '../../games/game.js';
+import type { KeyHint } from '../../games/controls.js';
 import { describeKeys } from '../key-labels.js';
-import { isTouchDevice } from '../touch-controls/stick.js';
+import { isTouchDevice } from '../touch-device.js';
 import { UpdatableComponent } from '../updatable-component.js';
 import { ListPopover } from '../list-popover/list-popover.js';
 

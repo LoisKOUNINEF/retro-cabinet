@@ -1,6 +1,7 @@
-import { MATCHING_PAIRS_OPTIONS, MatchingPairs, matchingPairsGame } from '#root/dist/src/app/games/bonus/matching-pairs/matching-pairs.js';
+import { MatchingPairs } from '#root/dist/src/app/games/bonus/matching-pairs/matching-pairs.js';
+import { MATCHING_PAIRS_OPTIONS, matchingPairsGame } from '#root/dist/src/app/games/bonus/matching-pairs/matching-pairs.definition.js';
 import { FACES } from '#root/dist/src/app/games/bonus/matching-pairs/faces.js';
-import { defaultSettings } from '#root/dist/src/app/games/game.js';
+import { defaultSettings } from '#root/dist/src/app/games/options.js';
 
 // The default reveal time.
 const REVEAL_MS = 1000;

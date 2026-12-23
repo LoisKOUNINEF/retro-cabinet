@@ -1,4 +1,4 @@
-import type { Random } from '../../game.js';
+import type { Random } from '../../random.js';
 import type { Sprite } from '../../sprites.js';
 
 export const DIE_SIDES = 6;

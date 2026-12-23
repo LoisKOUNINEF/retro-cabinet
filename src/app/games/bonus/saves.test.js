@@ -1,15 +1,15 @@
-import { defaultSettings } from '#root/dist/src/app/games/game.js';
-import { alienSmashGame } from '#root/dist/src/app/games/bonus/alien-smash/alien-smash.js';
-import { codeBreakerGame } from '#root/dist/src/app/games/bonus/code-breaker/code-breaker.js';
-import { dotsAndBoxesGame } from '#root/dist/src/app/games/bonus/dots-and-boxes/dots-and-boxes.js';
-import { matchFourGame } from '#root/dist/src/app/games/bonus/match-four/match-four.js';
-import { matchingPairsGame } from '#root/dist/src/app/games/bonus/matching-pairs/matching-pairs.js';
-import { minefieldGame } from '#root/dist/src/app/games/bonus/minefield/minefield.js';
-import { navalBattleGame } from '#root/dist/src/app/games/bonus/naval-battle/naval-battle.js';
-import { pegSolitaireGame } from '#root/dist/src/app/games/bonus/peg-solitaire/peg-solitaire.js';
-import { noughtsCrossesGame } from '#root/dist/src/app/games/bonus/noughts-and-crosses/noughts-and-crosses.js';
-import { shutTheBoxGame } from '#root/dist/src/app/games/bonus/shut-the-box/shut-the-box.js';
-import { wariGame } from '#root/dist/src/app/games/bonus/wari/wari.js';
+import { defaultSettings } from '#root/dist/src/app/games/options.js';
+import { alienSmashGame } from '#root/dist/src/app/games/bonus/alien-smash/alien-smash.definition.js';
+import { codeBreakerGame } from '#root/dist/src/app/games/bonus/code-breaker/code-breaker.definition.js';
+import { dotsAndBoxesGame } from '#root/dist/src/app/games/bonus/dots-and-boxes/dots-and-boxes.definition.js';
+import { matchFourGame } from '#root/dist/src/app/games/bonus/match-four/match-four.definition.js';
+import { matchingPairsGame } from '#root/dist/src/app/games/bonus/matching-pairs/matching-pairs.definition.js';
+import { minefieldGame } from '#root/dist/src/app/games/bonus/minefield/minefield.definition.js';
+import { navalBattleGame } from '#root/dist/src/app/games/bonus/naval-battle/naval-battle.definition.js';
+import { pegSolitaireGame } from '#root/dist/src/app/games/bonus/peg-solitaire/peg-solitaire.definition.js';
+import { noughtsCrossesGame } from '#root/dist/src/app/games/bonus/noughts-and-crosses/noughts-and-crosses.definition.js';
+import { shutTheBoxGame } from '#root/dist/src/app/games/bonus/shut-the-box/shut-the-box.definition.js';
+import { wariGame } from '#root/dist/src/app/games/bonus/wari/wari.definition.js';
 
 // A seeded random, so each round is the same on every run but not all zeros.
 const seeded = (seed = 7) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;

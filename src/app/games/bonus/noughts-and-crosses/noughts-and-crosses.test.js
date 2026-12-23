@@ -1,4 +1,5 @@
-import { NoughtsCrosses, noughtsCrossesGame } from '#root/dist/src/app/games/bonus/noughts-and-crosses/noughts-and-crosses.js';
+import { NoughtsCrosses } from '#root/dist/src/app/games/bonus/noughts-and-crosses/noughts-and-crosses.js';
+import { noughtsCrossesGame } from '#root/dist/src/app/games/bonus/noughts-and-crosses/noughts-and-crosses.definition.js';
 import { AI_DELAY_MS } from '#root/dist/src/app/games/bonus/turns.js';
 
 const round = (options = {}) => new NoughtsCrosses({ playerMark: 'X', difficulty: 'easy', aiFirst: false, random: () => 0, ...options });

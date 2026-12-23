@@ -1,5 +1,5 @@
 import { DIFFICULTIES, TableTennis, aiTarget, paddleReturn, tableTennisGame, predictY } from '#root/dist/src/app/games/table-tennis/table-tennis.js';
-import { defaultSettings } from '#root/dist/src/app/games/game.js';
+import { defaultSettings } from '#root/dist/src/app/games/options.js';
 
 const near = (a, b, tolerance = 1e-6) => Math.abs(a - b) < tolerance;
 // random() = 0.5: serves go straight, aiming errors are 0.

@@ -1,5 +1,7 @@
 import { Service } from '../../../core/index.js';
-import { SAVE_VERSION, type GameOption, type Settings, type Snapshot, validSettings } from '../../games/game.js';
+import { validSettings, type GameOption, type Settings } from '../../games/options.js';
+import { SAVE_VERSION, type Snapshot } from '../../games/saving.js';
+import type { Tally, TallyResult } from '../../games/results.js';
 
 const PREFIX = 'retro-cabinet';
 const MAX_SCORES = 5;
@@ -17,15 +19,6 @@ export interface SavedGame {
   state: Snapshot;
   savedAt: string;
 }
-
-// Results of a turn-based game, e.g. per difficulty for a bonus game.
-export interface Tally {
-  wins: number;
-  draws: number;
-  losses: number;
-}
-
-export type TallyResult = keyof Tally;
 
 // How the bonus games were earned: by scores (dedicated, enthusiast) or found by the player (explorer).
 export const ACHIEVEMENTS = ['dedicated', 'enthusiast', 'explorer'] as const;

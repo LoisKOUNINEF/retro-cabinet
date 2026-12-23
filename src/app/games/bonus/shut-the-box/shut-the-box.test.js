@@ -1,6 +1,7 @@
 import { DIE_FACES, canComplete, combinations, matchChance, rollDie } from '#root/dist/src/app/games/bonus/shut-the-box/dice.js';
-import { ROLL_MS, SHUT_THE_BOX_OPTIONS, ShutTheBox, TURN_PAUSE_MS, aiChoice, shutTheBoxGame } from '#root/dist/src/app/games/bonus/shut-the-box/shut-the-box.js';
-import { defaultSettings } from '#root/dist/src/app/games/game.js';
+import { ROLL_MS, ShutTheBox, TURN_PAUSE_MS, aiChoice } from '#root/dist/src/app/games/bonus/shut-the-box/shut-the-box.js';
+import { SHUT_THE_BOX_OPTIONS, shutTheBoxGame } from '#root/dist/src/app/games/bonus/shut-the-box/shut-the-box.definition.js';
+import { defaultSettings } from '#root/dist/src/app/games/options.js';
 
 // random() rolling the given dice values, one per call, then 1s.
 const rolling = (...values) => () => ((values.shift() ?? 1) - 0.5) / 6;

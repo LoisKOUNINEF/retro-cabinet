@@ -1,4 +1,4 @@
-import type { MouseButton, MouseWheel, TouchLayout } from './game.js';
+import type { MouseButton, MouseWheel, TouchLayout } from './controls.js';
 
 // The controls of the games with a falling piece (Falling Blocks, Jewel Drop): ↑ turns it, ↓ drops it a row.
 

@@ -1,5 +1,6 @@
 import { BonusGameView } from '#root/dist/src/app/views/bonus/bonus-game/bonus-game.view.js';
-import { TICK_MS, alienSmashGame } from '#root/dist/src/app/games/bonus/alien-smash/alien-smash.js';
+import { TICK_MS } from '#root/dist/src/app/games/bonus/alien-smash/alien-smash.js';
+import { alienSmashGame } from '#root/dist/src/app/games/bonus/alien-smash/alien-smash.definition.js';
 import { PersistenceService } from '#root/dist/src/app/services/persistence/persistence.service.js';
 import { AppPipeRegistry, datePipe } from '#root/dist/src/core/index.js';
 

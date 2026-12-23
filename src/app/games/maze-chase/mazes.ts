@@ -1,4 +1,4 @@
-import type { Point } from '../game.js';
+import type { Point } from '../geometry.js';
 
 // Legend:
 //   #  wall          .  pellet        o  power pellet      (space) empty floor

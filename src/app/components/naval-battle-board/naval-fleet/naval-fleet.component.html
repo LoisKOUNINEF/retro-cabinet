@@ -1,0 +1,1 @@
+${nutinFor(FLEET, (ship) => html`<li class="naval__ship naval__ship--${stateOf(ship, fleet)}">${ship.name} <span class="naval__ship-size">${ship.size}</span><span class="naval__ship-state">${note(stateOf(ship, fleet))}</span></li>`)}

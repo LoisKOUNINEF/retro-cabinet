@@ -31,7 +31,7 @@
   font: bold 1rem monospace;
 }
 
-// 112px wide: STICK_RADIUS (56) in stick.ts.
+// 112px wide: STICK_RADIUS (56) in stick/stick-direction.ts.
 .touch-controls__stick {
   left: calc(1.5rem + env(safe-area-inset-left));
   bottom: calc(1.5rem + env(safe-area-inset-bottom));

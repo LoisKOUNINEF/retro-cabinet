@@ -1,7 +1,10 @@
-import {
-  clamp, stepCount, applyFields, autoFireOption, cryptoRandom, isOn, FIRE_KEYS, levelFrom, levelOption, livesFrom, livesOption, onOff, overlaps, pick, pickFields,
-  type CanvasGame, type GameDefinition, type KeyHint, type MouseButton, type Random, type Rect, type Snapshot, type TouchLayout,
-} from '../game.js';
+import type { CanvasGame, GameDefinition } from '../game.js';
+import { FIRE_KEYS, type KeyHint, type MouseButton, type TouchLayout } from '../controls.js';
+import { clamp, stepCount, overlaps, type Rect } from '../geometry.js';
+import { levelFrom, levelOption } from '../levels.js';
+import { autoFireOption, isOn, livesFrom, livesOption, onOff } from '../options.js';
+import { cryptoRandom, pick, type Random } from '../random.js';
+import { applyFields, pickFields, type Snapshot } from '../saving.js';
 import { PaddleInput } from '../paddle.js';
 import { Trigger, fireHint, fireTouch } from '../trigger.js';
 import { spriteHeight, spriteWidth } from '../sprites.js';

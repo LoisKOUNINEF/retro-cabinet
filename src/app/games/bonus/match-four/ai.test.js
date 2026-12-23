@@ -1,7 +1,8 @@
-import { COLOUR_OPTION, MATCH_FOUR_OPTIONS, chooseColumn, evaluate } from '#root/dist/src/app/games/bonus/match-four/ai.js';
+import { chooseColumn, evaluate } from '#root/dist/src/app/games/bonus/match-four/ai.js';
+import { COLOUR_OPTION, MATCH_FOUR_OPTIONS } from '#root/dist/src/app/games/bonus/match-four/match-four.definition.js';
 import { MISTAKE_CHANCE } from '#root/dist/src/app/games/bonus/turns.js';
 import { MatchFour, freeColumns } from '#root/dist/src/app/games/bonus/match-four/rules.js';
-import { defaultSettings } from '#root/dist/src/app/games/game.js';
+import { defaultSettings } from '#root/dist/src/app/games/options.js';
 
 // Rows from the top, as strings: 'r' red, 'y' yellow, '.' empty.
 const board = (rows) => [...rows.join('')].map((c) => (c === 'r' ? 'red' : c === 'y' ? 'yellow' : null));

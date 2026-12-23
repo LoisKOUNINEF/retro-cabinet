@@ -1,14 +1,7 @@
-import { pick, type GameOption, type Random, DIFFICULTY_OPTION, type Difficulty } from '../../game.js';
-import { FIRST_OPTION, MISTAKE_CHANCE } from '../turns.js';
+import type { Difficulty } from '../../options.js';
+import { pick, type Random } from '../../random.js';
+import { MISTAKE_CHANCE } from '../turns.js';
 import { COLUMNS, LINES, ROWS, cellIndex, freeColumns, landingRow, other, winningLineAt, type Board, type Disc } from './rules.js';
-
-export const COLOUR_OPTION: GameOption<Disc> = {
-  key: 'colour',
-  label: 'You play',
-  choices: [{ value: 'red', label: 'Red' }, { value: 'yellow', label: 'Yellow' }],
-};
-
-export const MATCH_FOUR_OPTIONS: GameOption[] = [DIFFICULTY_OPTION, COLOUR_OPTION, FIRST_OPTION];
 
 // Hard looks this many discs ahead (its own and the player's).
 export const SEARCH_DEPTH = 6;

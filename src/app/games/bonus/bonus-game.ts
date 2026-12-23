@@ -1,8 +1,10 @@
 import type { GridLayout } from './grid.js';
 import type { Component } from '../../../core/index.js';
-import type { Stat } from '../../components/stats/stat/stat.component.js';
-import type { GameOption, Random, SavableDefinition, Settings, PlayableGame } from '../game.js';
-import type { TallyResult } from '../../services/persistence/persistence.service.js';
+import type { Stat, TallyResult } from '../results.js';
+import type { PlayableGame } from '../game.js';
+import type { GameOption, Settings } from '../options.js';
+import type { Random } from '../random.js';
+import type { SavableDefinition } from '../saving.js';
 import type { BonusGameId } from './registry.js';
 
 // Contract between a bonus game and the BonusGameView, as Game is for the GameView:

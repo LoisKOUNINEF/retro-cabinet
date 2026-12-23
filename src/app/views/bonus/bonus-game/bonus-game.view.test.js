@@ -1,6 +1,7 @@
 import { BonusGameView } from '#root/dist/src/app/views/bonus/bonus-game/bonus-game.view.js';
-import { CAPTURE_MS, SOW_MS, wariGame } from '#root/dist/src/app/games/bonus/wari/wari.js';
-import { codeBreakerGame } from '#root/dist/src/app/games/bonus/code-breaker/code-breaker.js';
+import { CAPTURE_MS, SOW_MS } from '#root/dist/src/app/games/bonus/wari/wari.js';
+import { wariGame } from '#root/dist/src/app/games/bonus/wari/wari.definition.js';
+import { codeBreakerGame } from '#root/dist/src/app/games/bonus/code-breaker/code-breaker.definition.js';
 import { AI_DELAY_MS } from '#root/dist/src/app/games/bonus/turns.js';
 import { Navigation } from '#root/dist/src/core/index.js';
 import { PersistenceService } from '#root/dist/src/app/services/persistence/persistence.service.js';

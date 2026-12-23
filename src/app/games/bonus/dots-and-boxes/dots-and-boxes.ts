@@ -1,21 +1,13 @@
-import { DotsAndBoxesBoardComponent, type DotsAndBoxesBoardConfig } from '../../../components/dots-and-boxes-board/dots-and-boxes-board.component.js';
-import type { Stat } from '../../../components/stats/stat/stat.component.js';
-import type { TallyResult } from '../../../services/persistence/persistence.service.js';
-import { applyFields, choiceOf, pickFields, type GameOption, type Random, type Settings, type Snapshot, ARROW_CODES, PICK_CODES, type KeyHint, DIFFICULTY_OPTION, type Difficulty } from '../../game.js';
-import { clickHint, type BonusGame, type BonusGameDefinition } from '../bonus-game.js';
+import type { Stat, TallyResult } from '../../results.js';
+import { ARROW_CODES, PICK_CODES, type KeyHint } from '../../controls.js';
+import type { Difficulty } from '../../options.js';
+import type { Random } from '../../random.js';
+import { applyFields, pickFields, type Snapshot } from '../../saving.js';
+import { clickHint, type BonusGame } from '../bonus-game.js';
 import { OpponentTurn } from '../opponent-turn.js';
-import { AI_DELAY_MS, FIRST_OPTION } from '../turns.js';
+import { AI_DELAY_MS } from '../turns.js';
 import { chooseLine } from './ai.js';
 import { Board, type Player } from './board.js';
-
-export const SIZE_OPTION: GameOption<'3' | '4' | '5' | '6' | '7'> = {
-  key: 'size',
-  label: 'Size',
-  choices: (['3', '4', '5', '6', '7'] as const).map((n) => ({ value: n, label: `${n}x${n}` })),
-  defaultValue: '5',
-};
-
-export const DOTS_AND_BOXES_OPTIONS: GameOption[] = [SIZE_OPTION, DIFFICULTY_OPTION, FIRST_OPTION];
 
 // Between two lines of the AI's when it took a box and plays again: quick, but each one seen.
 export const CHAIN_DELAY_MS = 220;
@@ -179,27 +171,3 @@ export class DotsAndBoxes implements BonusGame {
     this._track = track;
   }
 }
-
-export const dotsAndBoxesGame: BonusGameDefinition<DotsAndBoxes, DotsAndBoxesBoardConfig> = {
-  id: 'dots-and-boxes',
-  options: DOTS_AND_BOXES_OPTIONS,
-  create: (settings: Settings, random: Random) => new DotsAndBoxes({
-    size: Number(choiceOf(settings, SIZE_OPTION)),
-    difficulty: choiceOf(settings, DIFFICULTY_OPTION),
-    aiFirst: choiceOf(settings, FIRST_OPTION) === 'ai',
-    random,
-  }),
-  board: {
-    create: (el, config, onSelect) => new DotsAndBoxesBoardComponent(el, config, onSelect),
-    config: (game) => ({
-      size: game.board.size,
-      lines: [...game.board.lines],
-      boxes: [...game.board.boxes],
-      lastLine: game.lastLine,
-      cursor: game.cursor.row * game.board.gridSize + game.cursor.column,
-      locked: game.locked,
-    }),
-  },
-  // A tally per size and difficulty.
-  results: { kind: 'tally', key: (settings) => `${choiceOf(settings, SIZE_OPTION)}-${choiceOf(settings, DIFFICULTY_OPTION)}` },
-};

@@ -1,10 +1,12 @@
-import { TicTacToeBoardComponent, type TicTacToeBoardConfig } from '../../../components/tictactoe-board/tictactoe-board.component.js';
-import type { TallyResult } from '../../../services/persistence/persistence.service.js';
-import { applyFields, choiceOf, pickFields, type Random, type Settings, type Snapshot, ARROW_CODES, PICK_CODES, type KeyHint } from '../../game.js';
-import { clickHint, type BonusGame, type BonusGameDefinition } from '../bonus-game.js';
+import type { TallyResult } from '../../results.js';
+import { ARROW_CODES, PICK_CODES, type KeyHint } from '../../controls.js';
+import type { Random } from '../../random.js';
+import { applyFields, pickFields, type Snapshot } from '../../saving.js';
+import { clickHint, type BonusGame } from '../bonus-game.js';
 import { arrowTarget } from '../grid.js';
 import { OpponentTurn } from '../opponent-turn.js';
-import { DIFFICULTY_OPTION, FIRST_OPTION, MARK_OPTION, TICTACTOE_OPTIONS, chooseMove, type Difficulty } from './ai.js';
+import { chooseMove } from './ai.js';
+import type { Difficulty } from '../../options.js';
 import { TicTacToe, other, type Mark } from './tictactoe.js';
 
 const CENTRE = 4;
@@ -106,22 +108,3 @@ export class NoughtsCrosses implements BonusGame {
     return true;
   }
 }
-
-export const noughtsCrossesGame: BonusGameDefinition<NoughtsCrosses, TicTacToeBoardConfig> = {
-  id: 'noughts-and-crosses',
-  // Its id when it was the only bonus game: tallies and options carry over.
-  storageId: 'secret',
-  options: TICTACTOE_OPTIONS,
-  create: (settings: Settings, random: Random) => new NoughtsCrosses({
-    playerMark: choiceOf(settings, MARK_OPTION),
-    difficulty: choiceOf(settings, DIFFICULTY_OPTION),
-    aiFirst: choiceOf(settings, FIRST_OPTION) === 'ai',
-    random,
-  }),
-  board: {
-    create: (el, config, onSelect) => new TicTacToeBoardComponent(el, config, onSelect),
-    config: ({ game, cursor, locked }) => ({ board: [...game.board], winLine: game.winLine, cursor, locked }),
-  },
-  // Results are kept per difficulty, tallied as the two sides: me against Evil Me.
-  results: { kind: 'tally', key: (settings) => choiceOf(settings, DIFFICULTY_OPTION), labels: { wins: 'Me', losses: 'Evil Me' } },
-};

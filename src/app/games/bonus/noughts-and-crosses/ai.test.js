@@ -1,6 +1,8 @@
-import { MISTAKE_CHANCE, TICTACTOE_OPTIONS, chooseMove } from '#root/dist/src/app/games/bonus/noughts-and-crosses/ai.js';
+import { chooseMove } from '#root/dist/src/app/games/bonus/noughts-and-crosses/ai.js';
+import { TICTACTOE_OPTIONS } from '#root/dist/src/app/games/bonus/noughts-and-crosses/noughts-and-crosses.definition.js';
+import { MISTAKE_CHANCE } from '#root/dist/src/app/games/bonus/turns.js';
 import { freeCells, other, resultOf } from '#root/dist/src/app/games/bonus/noughts-and-crosses/tictactoe.js';
-import { defaultSettings } from '#root/dist/src/app/games/game.js';
+import { defaultSettings } from '#root/dist/src/app/games/options.js';
 
 const board = (rows) => [...rows.join('')].map((c) => (c === '.' ? null : c));
 // Above MISTAKE_CHANCE: Hard never slips.

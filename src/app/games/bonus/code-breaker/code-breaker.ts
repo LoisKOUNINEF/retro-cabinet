@@ -1,74 +1,11 @@
-import { CodeBreakerBoardComponent, type CodeBreakerBoardConfig } from '../../../components/code-breaker-board/code-breaker-board.component.js';
-import type { Stat } from '../../../components/stats/stat/stat.component.js';
-import type { TallyResult } from '../../../services/persistence/persistence.service.js';
-import { applyFields, pickFields, choiceOf, pick, shuffle, type GameOption, type Random, type Settings, type KeyHint, type Snapshot } from '../../game.js';
-import { clickHint, type BonusGame, type BonusGameDefinition } from '../bonus-game.js';
+import type { Stat, TallyResult } from '../../results.js';
+import type { KeyHint } from '../../controls.js';
+import type { Random } from '../../random.js';
+import { applyFields, pickFields, type Snapshot } from '../../saving.js';
+import { clickHint, type BonusGame } from '../bonus-game.js';
 import { digitFrom } from '../digit-key.js';
-import { EMPTY, PEGS } from './pegs.js';
-
-export const DIFFICULTY_OPTION: GameOption<'easy' | 'normal' | 'hard'> = {
-  key: 'difficulty',
-  label: 'Difficulty',
-  choices: [
-    { value: 'easy', label: 'Easy' },
-    { value: 'normal', label: 'Normal' },
-    { value: 'hard', label: 'Hard' },
-  ],
-  defaultValue: 'normal',
-};
-
-export const TRIES_OPTION: GameOption<'8' | '10' | '12'> = {
-  key: 'tries',
-  label: 'Tries',
-  choices: [{ value: '8', label: '8' }, { value: '10', label: '10' }, { value: '12', label: '12' }],
-  defaultValue: '10',
-};
-
-export const CODE_BREAKER_OPTIONS: GameOption[] = [DIFFICULTY_OPTION, TRIES_OPTION];
-
-export type Difficulty = typeof DIFFICULTY_OPTION.choices[number]['value'];
-
-export interface Rules {
-  pegs: number;
-  colours: number;
-  repeats: boolean;
-  // Empty holes are a colour of their own, in the code and in guesses.
-  empty: boolean;
-}
-
-export const RULES: Record<Difficulty, Rules> = {
-  easy: { pegs: 4, colours: 6, repeats: false, empty: false },
-  normal: { pegs: 4, colours: 6, repeats: true, empty: false },
-  hard: { pegs: 5, colours: 8, repeats: true, empty: true },
-};
-
-// The pegs a rule set plays with, as PEGS indices: its colours, then Empty if allowed.
-export const palette = ({ colours, empty }: Rules): number[] => [...Array.from({ length: colours }, (_, i) => i), ...(empty ? [EMPTY] : [])];
-
-export interface Feedback {
-  // Right colour, right place.
-  exact: number;
-  // Right colour, wrong place.
-  misplaced: number;
-}
-
-export interface Guess extends Feedback {
-  pegs: readonly number[];
-}
-
-// Counted as usual: the pegs in place, then each colour's matches (the fewer of its counts in
-// the code and the guess) not already in place.
-export function score(code: readonly number[], guess: readonly number[]): Feedback {
-  const exact = code.filter((peg, i) => guess[i] === peg).length;
-  const counts = (pegs: readonly number[]) => pegs.reduce((map, peg) => map.set(peg, (map.get(peg) ?? 0) + 1), new Map<number, number>());
-  const inGuess = counts(guess);
-  const common = [...counts(code)].reduce((total, [peg, count]) => total + Math.min(count, inGuess.get(peg) ?? 0), 0);
-  return { exact, misplaced: common - exact };
-}
-
-// "4 pegs, 6 colours, no repeats", under the board.
-export const describeRules = ({ pegs, colours, repeats, empty }: Rules) =>
-  `${pegs} pegs, ${colours} colours${empty ? ' and empty holes' : ''}, ${repeats ? 'repeats allowed' : 'no repeats'}`;
+import { PEGS } from './pegs.js';
+import { palette, score, describeRules, randomCode, type Rules, type Guess } from './rules.js';
 
 const pegNames = (pegs: readonly number[]) => pegs.map((peg) => PEGS[peg]?.name ?? '').join(', ');
 
@@ -117,10 +54,7 @@ export class CodeBreaker implements BonusGame {
   constructor({ rules, tries, random }: CodeBreakerOptions) {
     this.ruleSet = rules;
     this.tries = tries;
-    const colours = palette(rules);
-    this.code = rules.repeats
-      ? Array.from({ length: rules.pegs }, () => pick(colours, random))
-      : shuffle(colours, random).slice(0, rules.pegs);
+    this.code = randomCode(rules, random);
     this.current = Array<number | null>(rules.pegs).fill(null);
   }
 
@@ -246,36 +180,3 @@ export class CodeBreaker implements BonusGame {
     this._incomplete = false;
   }
 }
-
-export const codeBreakerGame: BonusGameDefinition<CodeBreaker, CodeBreakerBoardConfig> = {
-  id: 'code-breaker',
-  options: CODE_BREAKER_OPTIONS,
-  create: (settings: Settings, random: Random) => new CodeBreaker({
-    rules: RULES[choiceOf(settings, DIFFICULTY_OPTION)],
-    tries: Number(choiceOf(settings, TRIES_OPTION)),
-    random,
-  }),
-  board: {
-    create: (el, config, onSelect) => new CodeBreakerBoardComponent(el, config, onSelect),
-    config: (game) => ({
-      pegs: game.ruleSet.pegs,
-      rules: describeRules(game.ruleSet),
-      tries: game.tries,
-      guesses: game.guesses.map(({ pegs, exact, misplaced }) => ({ pegs, exact, misplaced })),
-      current: game.current,
-      cursor: game.cursor,
-      palette: game.palette.map((peg) => ({ peg, disabled: !game.canPlace(peg) })),
-      // Shown once the round is over.
-      code: game.isOver ? game.code : null,
-      full: game.isFull,
-      locked: game.isOver,
-    }),
-  },
-  // A tally (and the fewest guesses) per difficulty and tries.
-  results: {
-    kind: 'tally',
-    key: (settings) => `${choiceOf(settings, DIFFICULTY_OPTION)}-${choiceOf(settings, TRIES_OPTION)}`,
-    draws: false,
-    best: { label: 'Fewest guesses', score: (game) => game.guesses.length },
-  },
-};

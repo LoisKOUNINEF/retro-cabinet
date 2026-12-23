@@ -1,5 +1,7 @@
 import { PersistenceService } from '#root/dist/src/app/services/persistence/persistence.service.js';
-import { SAVE_VERSION, levelOption, onOff } from '#root/dist/src/app/games/game.js';
+import { levelOption } from '#root/dist/src/app/games/levels.js';
+import { onOff } from '#root/dist/src/app/games/options.js';
+import { SAVE_VERSION } from '#root/dist/src/app/games/saving.js';
 
 const OPTIONS = [levelOption, onOff('time', 'Time limit')];
 const entry = (score, level = 1) => ({ score, level, date: '2026-10-16T10:00:00.000Z' });

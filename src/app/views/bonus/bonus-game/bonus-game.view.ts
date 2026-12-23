@@ -7,14 +7,17 @@ import { PlayToggleComponent } from '../../../components/play-toggle/play-toggle
 import { ScoreTableComponent, type ScoreTableConfig } from '../../../components/score-table/score-table.component.js';
 import { StatusStripComponent, type StatusStripConfig } from '../../../components/status-strip/status-strip.component.js';
 import { StatsComponent, type StatsConfig } from '../../../components/stats/stats.component.js';
-import { isTouchDevice } from '../../../components/touch-controls/stick.js';
-import { ARROW_CODES, cryptoRandom, pick, type Random, type Settings } from '../../../games/game.js';
+import { isTouchDevice } from '../../../components/touch-device.js';
+import { ARROW_CODES } from '../../../games/controls.js';
+import type { Settings } from '../../../games/options.js';
+import { cryptoRandom, pick, type Random } from '../../../games/random.js';
 import { BONUS_GAMES, BONUS_PATH, bonusGamePath, bonusGameTitle } from '../../../games/bonus/registry.js';
 import type { BoardComponent, BonusGame, BonusGameDefinition } from '../../../games/bonus/bonus-game.js';
 import { PersistenceService } from '../../../services/persistence/persistence.service.js';
 import { isPageKey, releaseMouseFocus } from '../../keyboard.js';
 import { pausedText, readyText, toggleLabel } from '../../play-texts.js';
 import { SavedGameSlot } from '../../saved-game.js';
+import { TickTimer } from './tick-timer.js';
 import { HudDrawer } from '../../game/hud-drawer.js';
 import type { DropdownElement } from 'a11y-elements/overlays/dropdown/element';
 
@@ -44,9 +47,7 @@ export class BonusGameView extends View {
   private _scores: ScoreTableComponent | null = null;
   private _options: GameOptionsComponent | null = null;
   private _menu: DropdownElement | null = null;
-  private _timer: ReturnType<typeof setTimeout> | null = null;
-  // When the pending wait was set (Date.now()).
-  private _timerSetAt = 0;
+  private readonly _timer = new TickTimer(() => this._onWaited());
   // The ticks only run while the page is shown (between onEnter and onExit).
   private _shown = false;
   // Realtime games: the clock runs, and the round has been started (so it's paused, not new).
@@ -155,7 +156,7 @@ export class BonusGameView extends View {
     if (!this.isRealtime) this._onWaited();
     this._shown = false;
     // A turn-based game's wait (the AI thinking) resumes on the next visit.
-    this.cancelTick();
+    this._timer.stop();
     document.removeEventListener('keydown', this._onKeydown);
     this._hud.unlisten();
     document.removeEventListener('visibilitychange', this._onBlur);
@@ -182,7 +183,7 @@ export class BonusGameView extends View {
   }
 
   protected override onBeforeDestroy(): void {
-    this.cancelTick();
+    this._timer.stop();
     // Overlays live in <body>: nothing removes them with the view.
     this._hud.destroy();
     this._menu?.remove();
@@ -236,7 +237,7 @@ export class BonusGameView extends View {
 
   // Drops the saved round: the new one is saved after the player's first move.
   private newRound(): void {
-    this.cancelTick();
+    this._timer.stop();
     this._saved.drop();
     const hints = this.infoKey;
     this._game = this._definition.create(this._settings, this._random);
@@ -299,11 +300,9 @@ export class BonusGameView extends View {
 
   // Waits for whatever the game asks to wait for (the AI thinking...), replacing any earlier wait.
   private schedule(): void {
-    this.cancelTick();
+    this._timer.stop();
     const delay = this._game.nextTickIn();
-    if (!this._shown || !this.isActive || delay === null) return;
-    this._timerSetAt = Date.now();
-    this._timer = setTimeout(this._onWaited, delay);
+    if (this._shown && this.isActive && delay !== null) this._timer.start(delay);
   }
 
   // The wait is over, or cut short as the page is left: a clock is saved with its last part of
@@ -315,17 +314,10 @@ export class BonusGameView extends View {
   // Ends the pending wait, ticking the time it really took: a running clock loses none of it.
   // False when nothing was pending.
   private catchUp(): boolean {
-    if (this._timer === null) return false;
-    // Never negative: Date.now() goes back when the system clock is set back.
-    const waited = Math.max(Date.now() - this._timerSetAt, 0);
-    this.cancelTick();
+    const waited = this._timer.stop();
+    if (waited === null) return false;
     this._game.tick(waited);
     return true;
-  }
-
-  private cancelTick(): void {
-    if (this._timer !== null) clearTimeout(this._timer);
-    this._timer = null;
   }
 
   // Records the round once, when it ends: its tally (and best), or its score.

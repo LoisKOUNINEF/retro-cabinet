@@ -1,5 +1,5 @@
 import { Component, html } from '../../../core/index.js';
-import type { Grid } from '../../games/game.js';
+import type { Grid } from '../../games/cells.js';
 import { listenMouse, type MouseHandlers } from '../mouse.js';
 
 export interface GameBoardConfig {

@@ -1,4 +1,5 @@
-import { SAVE_VERSION, validSettings, type GameOption, type SavableDefinition, type SavableGame, type Settings } from '../games/game.js';
+import { validSettings, type GameOption, type Settings } from '../games/options.js';
+import { SAVE_VERSION, type SavableDefinition, type SavableGame } from '../games/saving.js';
 import { PersistenceService } from '../services/persistence/persistence.service.js';
 
 export interface OpenedGame<G> {

@@ -1,4 +1,4 @@
-import { isTouchDevice, stickDirection, watchForTouch } from '#root/dist/src/app/components/touch-controls/stick.js';
+import { stickDirection } from '#root/dist/src/app/components/touch-controls/stick/stick-direction.js';
 
 const ALL = ['up', 'down', 'left', 'right'];
 
@@ -23,28 +23,5 @@ describe('stickDirection', () => {
     // Falling Blocks: no up.
     expect(stickDirection(0, -40, ['left', 'right', 'down'])).toBe(null);
     expect(stickDirection(-30, -40, ['left', 'right', 'down'])).toBe('left');
-  });
-});
-
-describe('Touch detection', () => {
-  afterEach(() => {
-    document.documentElement.classList.remove('touch');
-    delete window.matchMedia;
-  });
-
-  it('detects a finger as the main pointer', () => {
-    expect(isTouchDevice()).toBeFalsy();
-    window.matchMedia = (query) => ({ matches: query === '(pointer: coarse)' });
-    expect(isTouchDevice()).toBeTruthy();
-  });
-
-  it('switches to touch on the first touch only', () => {
-    watchForTouch();
-
-    window.dispatchEvent(new window.PointerEvent('pointerdown', { pointerType: 'mouse' }));
-    expect(isTouchDevice()).toBeFalsy();
-
-    window.dispatchEvent(new window.PointerEvent('pointerdown', { pointerType: 'touch' }));
-    expect(isTouchDevice()).toBeTruthy();
   });
 });

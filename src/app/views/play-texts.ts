@@ -1,4 +1,4 @@
-import { isTouchDevice } from '../components/touch-controls/stick.js';
+import { isTouchDevice } from '../components/touch-device.js';
 
 // The Play section's texts, for both game views: the button's label, and what Space (▶ on touch) does.
 

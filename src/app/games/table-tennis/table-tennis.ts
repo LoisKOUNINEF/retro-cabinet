@@ -1,7 +1,9 @@
-import {
-  clamp, stepCount, DIFFICULTY_OPTION, applyFields, approach, choiceOf, cryptoRandom, pickFields,
-  type CanvasGame, type GameDefinition, type KeyHint, type Random, type Snapshot, type TouchLayout, type Difficulty,
-} from '../game.js';
+import type { CanvasGame, GameDefinition } from '../game.js';
+import type { KeyHint, TouchLayout } from '../controls.js';
+import { clamp, stepCount, approach } from '../geometry.js';
+import { DIFFICULTY_OPTION, choiceOf, type Difficulty } from '../options.js';
+import { cryptoRandom, type Random } from '../random.js';
+import { applyFields, pickFields, type Snapshot } from '../saving.js';
 import { PaddleInput, bounceAngle } from '../paddle.js';
 import { drawTableTennis } from './table-tennis.draw.js';
 import { AI_X, BALL_SIZE, HEIGHT, PADDLE_HEIGHT, PADDLE_WIDTH, PLAYER_X, WIDTH, type Ball } from './field.js';

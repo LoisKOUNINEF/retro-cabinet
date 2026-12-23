@@ -1,4 +1,5 @@
-import { CAPTURE_MS, SOW_MS, WariRound, wariGame } from '#root/dist/src/app/games/bonus/wari/wari.js';
+import { CAPTURE_MS, SOW_MS, WariRound } from '#root/dist/src/app/games/bonus/wari/wari.js';
+import { wariGame } from '#root/dist/src/app/games/bonus/wari/wari.definition.js';
 import { AI_DELAY_MS } from '#root/dist/src/app/games/bonus/turns.js';
 import { NO_CAPTURE_LIMIT } from '#root/dist/src/app/games/bonus/wari/rules.js';
 

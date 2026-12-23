@@ -1,0 +1,47 @@
+// The game's cells on the shared board (components/game-board), named by its cells().
+.game-board__cell {
+  // Falling Blocks: each piece's colour, also while its completed line flashes.
+  $tetrominoes: ('I': rgb(80, 227, 230), 'J': rgb(36, 95, 223), 'L': rgb(223, 173, 36), 'O': rgb(223, 217, 36),
+                 'T': rgb(132, 61, 198), 'S': rgb(78, 211, 56), 'Z': rgb(227, 78, 78));
+
+  @each $kind, $colour in $tetrominoes {
+    &--blocks-#{$kind},
+    &--blocks-#{$kind}-flash {
+      @extend %falling-block;
+      --block: #{$colour};
+      --block-glow: #{rgba($colour, 0.6)};
+    }
+  }
+
+  &[class*='--blocks-'][class*='-flash'] {
+    animation: cell-flash 0.1s steps(1) infinite alternate;
+  }
+
+  // Game over: the well fills up with grey blocks, as on the Game Boy.
+  &--blocks-curtain {
+    background: rgb(150, 150, 150);
+    box-shadow: inset 0 0 0 2px rgb(90, 90, 90);
+  }
+}
+
+// A falling block, bevelled like the Game Boy's: lit top-left edge, shaded bottom-right
+// edge, a shine in the corner and a small inner square; plus a halo of its own colour.
+// Raised above its neighbours, so the halo spills onto the empty cells around it.
+%falling-block {
+  --bevel: max(1px, calc(var(--cell-size) * 0.1));
+  position: relative;
+  z-index: 1;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.45), transparent 35%),
+    linear-gradient(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.2)) center / 36% 36% no-repeat,
+    linear-gradient(rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0.25)) center / 52% 52% no-repeat,
+    var(--block);
+  box-shadow:
+    inset var(--bevel) var(--bevel) rgba(255, 255, 255, 0.45),
+    inset calc(-1 * var(--bevel)) calc(-1 * var(--bevel)) rgba(0, 0, 0, 0.35),
+    0 0 calc(var(--cell-size) / 3) var(--block-glow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-board__cell[class*='-flash'] { animation: none; }
+}

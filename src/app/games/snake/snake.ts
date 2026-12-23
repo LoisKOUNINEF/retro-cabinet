@@ -1,10 +1,11 @@
-import {
-  applyFields, cryptoRandom, ARROW_DIRECTIONS, directionName, emptyGrid, isOn, levelFrom, levelOption, levelSpeed, onOff,
-  pickFields, quarterTurn, randomFreeCell, RIGHT, samePoint, setCell, SAVE_VERSION,
-  type GridGame, type GameDefinition, type Grid, type MouseButton, type Point, type Random, type Snapshot, type TouchLayout,
-  ARROW_CODES,
-  type KeyHint,
-} from '../game.js';
+import type { GridGame, GameDefinition } from '../game.js';
+import { emptyGrid, randomFreeCell, setCell, type Grid } from '../cells.js';
+import { ARROW_DIRECTIONS, ARROW_CODES, type MouseButton, type TouchLayout, type KeyHint } from '../controls.js';
+import { directionName, quarterTurn, RIGHT, samePoint, type Point } from '../geometry.js';
+import { levelFrom, levelOption, levelSpeed } from '../levels.js';
+import { isOn, onOff } from '../options.js';
+import { cryptoRandom, type Random } from '../random.js';
+import { applyFields, pickFields, SAVE_VERSION, type Snapshot } from '../saving.js';
 
 const SIZE = 21;
 const BASE_SPEED = 250;

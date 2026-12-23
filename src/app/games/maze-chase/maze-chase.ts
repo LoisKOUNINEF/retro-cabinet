@@ -1,14 +1,17 @@
+import type { GridGame, GameDefinition } from '../game.js';
+import { setCell, type Grid } from '../cells.js';
+import { ARROW_DIRECTIONS, ARROW_CODES, type MouseButton, type TouchLayout, type KeyHint } from '../controls.js';
+import { directionName, LEFT, quarterTurn, samePoint, type Point } from '../geometry.js';
+import { levelFrom, levelOption } from '../levels.js';
+import { choiceOf, isOn, livesFrom, livesOption, onOff, type GameOption } from '../options.js';
+import { cryptoRandom, type Random } from '../random.js';
+import { applyFields, pickFields, SAVE_VERSION, type Snapshot } from '../saving.js';
+import { reverse, moveGhost, ghostCell, type Ghost, type GhostStep, type GhostMode, type Rush } from './ghosts.js';
+import { ARCADE, COMPACT, GHOST_NAMES, isWalkable, parseMaze, stepFrom, type Maze } from './mazes.js';
 import {
-  applyFields, choiceOf, cryptoRandom, ARROW_DIRECTIONS, directionName, isOn, LEFT, levelFrom, levelOption, livesFrom, livesOption, onOff,
-  pickFields, quarterTurn, samePoint, SAVE_VERSION, setCell,
-  type GridGame, type GameDefinition, type GameOption, type Grid, type MouseButton, type Point, type Random, type Snapshot, type TouchLayout,
-  ARROW_CODES,
-  type KeyHint,
-} from '../game.js';
-import { chaseTarget, chooseDirection, reverse, scatterTarget } from './ghosts.js';
-import {
-  ARCADE, COMPACT, GHOST_NAMES, isTunnel, isWalkable, parseMaze, stepFrom, type GhostName, type Maze,
-} from './mazes.js';
+  prizeFor, speedsFor, rushPellets, scheduleFor, idleReleaseMs, frightMs, flashingMs, releasePellets,
+  type PrizeKind, type Speeds,
+} from './levels.js';
 
 // Values from the original arcade game.
 
@@ -25,28 +28,10 @@ const GHOST_POINTS = 200;
 // The runner stops for 1 frame per pellet, 3 per power pellet (one frame is ~16% of a tile).
 const PELLET_PAUSE = 16;
 const POWER_PAUSE = 48;
-const EYES_SPEED = 150;
-// Each flash at the end of frightened time.
-const FLASH_MS = 400;
 
 // Bonus prizes (when the option is on): one appears below the ghost house after 70 and 170
 // of the arcade maze's 244 pellets are eaten (the same share of a smaller maze), and stays
-// 9⅓ to 10 s. Levels 1, 2, 3-4, 5-6, 7-8, 9-10, 11-12, 13+.
-export type PrizeKind = 'cherry' | 'strawberry' | 'orange' | 'apple' | 'melon' | 'ship' | 'bell' | 'key';
-
-export const PRIZES: { kind: PrizeKind; points: number }[] = [
-  { kind: 'cherry', points: 100 },
-  { kind: 'strawberry', points: 300 },
-  { kind: 'orange', points: 500 },
-  { kind: 'apple', points: 700 },
-  { kind: 'melon', points: 1000 },
-  { kind: 'ship', points: 2000 },
-  { kind: 'bell', points: 3000 },
-  { kind: 'key', points: 5000 },
-];
-
-export const prizeFor = (level: number) => PRIZES[level <= 2 ? level - 1 : Math.min(Math.floor((level + 1) / 2), 7)]!;
-
+// 9⅓ to 10 s.
 const PRIZE_AT = [70 / 244, 170 / 244];
 const PRIZE_MIN_MS = 9333;
 const PRIZE_MAX_MS = 10_000;
@@ -55,74 +40,6 @@ export interface Prize {
   kind: PrizeKind;
   // Time left before it goes.
   ms: number;
-}
-
-// Speeds in % of 100%: each tick, a mover adds its speed to its budget and takes a step per 100.
-interface Speeds {
-  runner: number;
-  runnerFrightened: number;
-  ghost: number;
-  ghostFrightened: number;
-  tunnel: number;
-  // The chaser's two "rush" speed-ups, as the maze empties.
-  rush: [number, number];
-}
-
-// Levels 1, 2-4, 5-20, 21+.
-const SPEEDS: Speeds[] = [
-  { runner: 80, runnerFrightened: 90, ghost: 75, ghostFrightened: 50, tunnel: 40, rush: [80, 85] },
-  { runner: 90, runnerFrightened: 95, ghost: 85, ghostFrightened: 55, tunnel: 45, rush: [90, 95] },
-  { runner: 100, runnerFrightened: 100, ghost: 95, ghostFrightened: 60, tunnel: 50, rush: [100, 105] },
-  { runner: 90, runnerFrightened: 90, ghost: 95, ghostFrightened: 60, tunnel: 50, rush: [100, 105] },
-];
-
-const speedsFor = (level: number): Speeds => SPEEDS[level === 1 ? 0 : level <= 4 ? 1 : level <= 20 ? 2 : 3]!;
-
-// Pellets left when the chaser rushes (1, then 2) (half as many), by level.
-function rushPellets(level: number): number {
-  if (level === 1) return 20;
-  if (level === 2) return 30;
-  if (level <= 5) return 40;
-  if (level <= 8) return 50;
-  if (level <= 11) return 60;
-  if (level <= 14) return 80;
-  if (level <= 18) return 100;
-  return 120;
-}
-
-// ms in each mode, alternating scatter, chase, scatter… then chase forever.
-// Levels 1, 2-4, 5+.
-const MODE_SCHEDULES = [
-  [7000, 20_000, 7000, 20_000, 5000, 20_000, 5000, Infinity],
-  [7000, 20_000, 7000, 20_000, 5000, 1_033_000, 17, Infinity],
-  [5000, 20_000, 5000, 20_000, 5000, 1_037_000, 17, Infinity],
-];
-
-const scheduleFor = (level: number) => MODE_SCHEDULES[level === 1 ? 0 : level <= 4 ? 1 : 2]!;
-
-// Frightened seconds and flashes, by level (none after the table).
-const FRIGHT_SECONDS = [6, 5, 4, 3, 2, 5, 2, 2, 1, 5, 2, 1, 1, 3, 1, 1, 0, 1];
-const FLASHES = [5, 5, 5, 5, 5, 5, 5, 5, 3, 5, 5, 3, 3, 5, 3, 3, 0, 3];
-
-// Pellets eaten before each ghost leaves the house: levels 1, 2, 3+, and after a lost life.
-const RELEASE_PELLETS: Record<'ambusher' | 'flanker' | 'wanderer', number>[] = [
-  { ambusher: 0, flanker: 30, wanderer: 60 },
-  { ambusher: 0, flanker: 0, wanderer: 50 },
-  { ambusher: 0, flanker: 0, wanderer: 0 },
-];
-const RELEASE_AFTER_DEATH = { ambusher: 7, flanker: 17, wanderer: 32 };
-// Without a pellet eaten for this long, the next ghost comes out anyway (3 s from level 5).
-const idleReleaseMs = (level: number) => (level < 5 ? 4000 : 3000);
-
-export interface Ghost {
-  name: GhostName;
-  position: Point;
-  direction: Point;
-  // In the house, roaming the maze, or eaten (eyes heading back to the house).
-  state: 'house' | 'active' | 'eyes';
-  frightened: boolean;
-  // Speed points towards the next step.
-  budget?: number;
 }
 
 export interface RunnerMover {
@@ -214,7 +131,7 @@ export class MazeChase implements GridGame {
     this.reset();
   }
 
-  get mode(): 'scatter' | 'chase' {
+  get mode(): GhostMode {
     return this._modeIndex % 2 === 0 ? 'scatter' : 'chase';
   }
 
@@ -223,7 +140,7 @@ export class MazeChase implements GridGame {
   }
 
   // 0, then 1 and 2 as the chaser speeds up near the end of the maze.
-  get rush(): 0 | 1 | 2 {
+  get rush(): Rush {
     const pellets = rushPellets(this.level);
     if (this.pelletsLeft <= pellets / 2) return 2;
     return this.pelletsLeft <= pellets ? 1 : 0;
@@ -316,7 +233,7 @@ export class MazeChase implements GridGame {
     }));
     if (this.prize) setCell(grid, this.maze.prizeSpot.x, this.maze.prizeSpot.y, `prize-${this.prize.kind}`);
     setCell(grid, this.runner.position.x, this.runner.position.y, `runner-${directionName(this.runner.direction)}`);
-    this.ghosts.forEach((ghost) => setCell(grid, ghost.position.x, ghost.position.y, this.ghostCell(ghost)));
+    this.ghosts.forEach((ghost) => setCell(grid, ghost.position.x, ghost.position.y, ghostCell(ghost, this.frightenedMs <= flashingMs(this.level))));
     return grid;
   }
 
@@ -375,13 +292,13 @@ export class MazeChase implements GridGame {
   }
 
   // The next ghost in the house comes out once enough pellets are eaten, or when
-  // The runner stops eating for a while. Released ghosts are placed on the exit, above the door.
+  // the runner stops eating for a while. Released ghosts are placed on the exit, above the door.
   private releaseGhosts(dt: number): void {
     this._idleMs += dt;
     const ghost = this.ghosts.find((g) => g.state === 'house');
     if (!ghost || ghost.name === 'chaser') return;
 
-    const pellets = this._lostLife ? RELEASE_AFTER_DEATH : RELEASE_PELLETS[Math.min(this.level, 3) - 1]!;
+    const pellets = releasePellets(this.level, this._lostLife);
     if (this._pelletsEaten < pellets[ghost.name] && this._idleMs < idleReleaseMs(this.level)) return;
     this._idleMs = 0;
     ghost.state = 'active';
@@ -462,7 +379,7 @@ export class MazeChase implements GridGame {
   }
 
   private frighten(): void {
-    this.frightenedMs = (FRIGHT_SECONDS[this.level - 1] ?? 0) * 1000;
+    this.frightenedMs = frightMs(this.level);
     this._ghostsEaten = 0;
     // Ghosts still turn around, even when there's no frightened time left (later levels).
     this.activeGhosts().forEach((ghost) => {
@@ -471,40 +388,11 @@ export class MazeChase implements GridGame {
     });
   }
 
-  private ghostSpeed(ghost: Ghost): number {
-    if (ghost.state === 'eyes') return EYES_SPEED;
-    if (isTunnel(this.maze, ghost.position)) return this.speeds.tunnel;
-    if (ghost.frightened) return this.speeds.ghostFrightened;
-    const rush = ghost.name === 'chaser' ? this.rush : 0;
-    return rush ? this.speeds.rush[rush - 1]! : this.speeds.ghost;
-  }
-
   // Returns the steps it took: none, one or two.
-  private moveGhost(ghost: Ghost): { from: Point; to: Point }[] {
-    const steps: { from: Point; to: Point }[] = [];
-    if (ghost.state === 'house') return steps;
-    ghost.budget = (ghost.budget ?? 0) + this.ghostSpeed(ghost);
-    while (ghost.budget >= 100) {
-      ghost.budget -= 100;
-      ghost.direction = chooseDirection(this.maze, ghost, this.ghostTarget(ghost), this.random);
-      const from = ghost.position;
-      ghost.position = stepFrom(this.maze, from, ghost.direction);
-      steps.push({ from, to: ghost.position });
-
-      const exit = this.maze.ghostStarts.chaser;
-      if (ghost.state === 'eyes' && samePoint(ghost.position, exit)) ghost.state = 'active';
-    }
-    return steps;
-  }
-
-  private ghostTarget(ghost: Ghost): Point | null {
-    if (ghost.state === 'eyes') return this.maze.ghostStarts.chaser;
-    if (ghost.frightened) return null;
-    // A rushing chaser keeps chasing through scatter time.
-    const rush = ghost.name === 'chaser' && this.rush > 0;
-    if (this.mode === 'scatter' && !rush) return scatterTarget(ghost.name, this.maze);
-    const chaser = this.ghosts[0]!.position;
-    return chaseTarget(ghost.name, ghost.position, this.runner, chaser, this.maze);
+  private moveGhost(ghost: Ghost): GhostStep[] {
+    return moveGhost(ghost, {
+      maze: this.maze, speeds: this.speeds, mode: this.mode, rush: this.rush, runner: this.runner, chaser: this.ghosts[0]!, random: this.random,
+    });
   }
 
   // Eats a frightened ghost, or loses a life. Returns whether the runner was caught.
@@ -529,13 +417,6 @@ export class MazeChase implements GridGame {
 
   private activeGhosts(): Ghost[] {
     return this.ghosts.filter((ghost) => ghost.state === 'active');
-  }
-
-  private ghostCell(ghost: Ghost): string {
-    if (ghost.state === 'eyes') return 'ghost-eyes';
-    if (!ghost.frightened) return `ghost-${ghost.name}`;
-    const flashingMs = (FLASHES[this.level - 1] ?? 0) * FLASH_MS;
-    return this.frightenedMs <= flashingMs ? 'ghost-frightened-ending' : 'ghost-frightened';
   }
 }
 

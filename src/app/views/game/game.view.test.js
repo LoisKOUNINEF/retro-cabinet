@@ -7,7 +7,8 @@ import { BrickBreaker, brickBreakerGame } from '#root/dist/src/app/games/brick-b
 import { AlienAttack, alienAttackGame } from '#root/dist/src/app/games/alien-attack/alien-attack.js';
 import { SpaceRocks, spaceRocksGame } from '#root/dist/src/app/games/space-rocks/space-rocks.js';
 import { tableTennisGame } from '#root/dist/src/app/games/table-tennis/table-tennis.js';
-import { levelOption, onOff } from '#root/dist/src/app/games/game.js';
+import { levelOption } from '#root/dist/src/app/games/levels.js';
+import { onOff } from '#root/dist/src/app/games/options.js';
 import { Navigation, AppPipeRegistry, datePipe } from '#root/dist/src/core/index.js';
 import { resetKeyLabels } from '#root/dist/src/app/components/key-labels.js';
 import { PersistenceService } from '#root/dist/src/app/services/persistence/persistence.service.js';

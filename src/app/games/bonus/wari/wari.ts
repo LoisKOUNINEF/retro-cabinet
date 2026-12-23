@@ -1,12 +1,17 @@
-import { WariBoardComponent, type WariBoardConfig } from '../../../components/wari-board/wari-board.component.js';
-import type { Stat } from '../../../components/stats/stat/stat.component.js';
-import type { TallyResult } from '../../../services/persistence/persistence.service.js';
-import { applyFields, choiceOf, pickFields, type Random, type Settings, type Snapshot, PICK_CODES, type KeyHint, DIFFICULTY_OPTION, type Difficulty, clamp } from '../../game.js';
-import { clickHint, type BonusGame, type BonusGameDefinition } from '../bonus-game.js';
+import type { Stat, TallyResult } from '../../results.js';
+import { PICK_CODES, type KeyHint } from '../../controls.js';
+import { clamp } from '../../geometry.js';
+import type { Difficulty } from '../../options.js';
+import type { Random } from '../../random.js';
+import { applyFields, pickFields, type Snapshot } from '../../saving.js';
+import { clickHint, type BonusGame } from '../bonus-game.js';
 import { digitFrom } from '../digit-key.js';
-import { AI_DELAY_MS, FIRST_OPTION } from '../turns.js';
-import { WARI_OPTIONS, choosePit } from './ai.js';
-import { NO_CAPTURE_LIMIT, PITS_PER_SIDE, initialState, legalMoves, play, resultOf, seedsOn, sideOf, type WariMove, type WariState } from './rules.js';
+import { AI_DELAY_MS } from '../turns.js';
+import { choosePit } from './ai.js';
+import {
+  NO_CAPTURE_LIMIT, PITS_PER_SIDE, initialState, legalMoves, play, resultOf, seedsOn, sideOf, type WariMove,
+  type WariState,
+} from './rules.js';
 
 // Each seed drops into its pit after this long, then the captured pits empty after CAPTURE_MS.
 export const SOW_MS = 150;
@@ -218,30 +223,3 @@ export class WariRound implements BonusGame {
     else this._wait = 0;
   }
 }
-
-export const wariGame: BonusGameDefinition<WariRound, WariBoardConfig> = {
-  id: 'wari',
-  options: WARI_OPTIONS,
-  create: (settings: Settings, random: Random) => new WariRound({
-    difficulty: choiceOf(settings, DIFFICULTY_OPTION),
-    aiFirst: choiceOf(settings, FIRST_OPTION) === 'ai',
-    random,
-  }),
-  board: {
-    create: (el, config, onSelect) => new WariBoardComponent(el, config, onSelect),
-    config: (game) => {
-      const legal = game.legal;
-      return {
-        pits: game.pits,
-        stores: { ...game.state.stores },
-        legal: Array.from({ length: PITS_PER_SIDE }, (_, pit) => legal.includes(pit)),
-        lastSown: game.lastSown,
-        capturing: game.capturing,
-        cursor: game.cursor,
-        turn: game.state.turn,
-      };
-    },
-  },
-  // Results are kept per difficulty.
-  results: { kind: 'tally', key: (settings) => choiceOf(settings, DIFFICULTY_OPTION) },
-};

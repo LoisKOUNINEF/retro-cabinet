@@ -1,4 +1,7 @@
-import { Minefield, SIZES, minefieldGame } from '#root/dist/src/app/games/bonus/minefield/minefield.js';
+import { Minefield } from '#root/dist/src/app/games/bonus/minefield/minefield.js';
+import { minefieldGame } from '#root/dist/src/app/games/bonus/minefield/minefield.definition.js';
+import { SIZES } from '#root/dist/src/app/games/bonus/minefield/rules.js';
+import { neighbours } from '#root/dist/src/app/games/bonus/grid.js';
 
 // 3×3, one mine. With random() = 0 and a first dig in the corner (cell 0), the mine is at 5:
 //   . 1 1
@@ -14,7 +17,7 @@ describe('Minefield', () => {
       const game = new Minefield({ ...SIZES.easy, random: Math.random });
       game.select(40);
       expect(game.cells.filter((cell) => cell.mine).length).toBe(10);
-      [40, ...game.neighbours(40)].forEach((index) => expect(game.cells[index].mine).toBe(false));
+      [40, ...neighbours(40, 9, 9)].forEach((index) => expect(game.cells[index].mine).toBe(false));
       expect(game.cells.filter((cell) => cell.state === 'open').length).toBeGreaterThan(8);
       expect(game.isOver).toBe(false);
     }

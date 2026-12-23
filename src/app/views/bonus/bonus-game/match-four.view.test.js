@@ -1,5 +1,5 @@
 import { BonusGameView } from '#root/dist/src/app/views/bonus/bonus-game/bonus-game.view.js';
-import { matchFourGame } from '#root/dist/src/app/games/bonus/match-four/match-four.js';
+import { matchFourGame } from '#root/dist/src/app/games/bonus/match-four/match-four.definition.js';
 import { AI_DELAY_MS } from '#root/dist/src/app/games/bonus/turns.js';
 import { PersistenceService } from '#root/dist/src/app/services/persistence/persistence.service.js';
 

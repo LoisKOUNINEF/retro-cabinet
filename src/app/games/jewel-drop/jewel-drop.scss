@@ -1,0 +1,110 @@
+// Jewel Drop: diamond-shaped jewels on the black cell; matched ones flash before vanishing.
+// The diamond is drawn by ::after, so the cell's own corners stay black.
+.game-board__cell {
+  // Quoted keys: bare names like red would be read as colour values.
+  $jewels: ('red': rgb(227, 78, 78), 'orange': rgb(255, 140, 26), 'yellow': rgb(240, 224, 60),
+            'green': rgb(60, 210, 60), 'blue': rgb(60, 100, 255), 'purple': rgb(170, 80, 220));
+
+  // Raised above its neighbours, so its halo (::before) spills onto the empty cells around it.
+  &[class*='--jewel-'] {
+    position: relative;
+    z-index: 1;
+  }
+
+  &[class*='--jewel-']::before {
+    content: '';
+    position: absolute;
+    inset: -25%;
+    z-index: -1;
+    background: radial-gradient(closest-side, var(--jewel-glow), transparent);
+    pointer-events: none;
+  }
+
+  // Cut like a gem: four facets, lit from the top left, and a sparkle.
+  &[class*='--jewel-']::after {
+    content: '';
+    display: block;
+    width: 100%;
+    height: 100%;
+    background:
+      radial-gradient(circle at 40% 30%, rgba(255, 255, 255, 0.85) 0 5%, transparent 9%),
+      conic-gradient(rgba(255, 255, 255, 0.2) 0 25%, rgba(0, 0, 0, 0.2) 0 50%,
+                     rgba(0, 0, 0, 0.4) 0 75%, rgba(255, 255, 255, 0.45) 0),
+      var(--jewel);
+    clip-path: polygon(50% 4%, 96% 50%, 50% 96%, 4% 50%);
+  }
+
+  @each $name, $colour in $jewels {
+    &--jewel-#{$name},
+    &--jewel-#{$name}-flash,
+    &--jewel-#{$name}-burst {
+      --jewel: #{$colour};
+      --jewel-glow: #{rgba($colour, 0.4)};
+    }
+  }
+
+  &--jewel-magic,
+  &--jewel-magic-flash,
+  &--jewel-magic-burst {
+    --jewel: linear-gradient(135deg, rgb(227, 78, 78), rgb(240, 224, 60), rgb(60, 210, 60), rgb(60, 100, 255), rgb(170, 80, 220));
+    --jewel-glow: rgba(255, 255, 255, 0.6);
+
+    // Only the rainbow (the last layer) slides; the facets and sparkle stay put.
+    &::after {
+      background-size: 100% 100%, 100% 100%, 300% 300%;
+      animation: jewel-magic 1s linear infinite alternate;
+    }
+  }
+
+  &[class*='-flash']::after {
+    animation: cell-flash 0.1s steps(1) infinite alternate;
+  }
+
+  // Game over: each jewel of the shattering row turns white, swells and fades while
+  // four sparks fly out, all within one shatter tick (SHATTER_MS in jewel-drop.ts).
+  &[class*='-burst']::after {
+    animation: jewel-burst 0.115s ease-out forwards;
+  }
+
+  &[class*='-burst']::before {
+    $spark: radial-gradient(circle, #fff 0 15%, var(--jewel-glow) 30%, transparent 50%);
+    inset: 0;
+    background:
+      $spark 0 0 / 40% 40% no-repeat,
+      $spark 100% 0 / 40% 40% no-repeat,
+      $spark 0 100% / 40% 40% no-repeat,
+      $spark 100% 100% / 40% 40% no-repeat;
+    animation: jewel-sparks 0.115s ease-out forwards;
+  }
+}
+
+@keyframes jewel-burst {
+  30% { background: #fff; }
+  to { background: #fff; transform: scale(1.4); opacity: 0; }
+}
+
+@keyframes jewel-sparks {
+  to { inset: -60%; opacity: 0; }
+}
+
+@keyframes jewel-magic {
+  to { background-position: 0 0, 0 0, 100% 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-board__cell[class*='-flash']::after,
+  .game-board__cell--jewel-magic::after {
+    animation: none;
+  }
+
+  // The shatter without motion: the row just turns white before it goes.
+  .game-board__cell[class*='-burst']::after {
+    animation: none;
+    background: #fff;
+  }
+
+  .game-board__cell[class*='-burst']::before {
+    animation: none;
+    display: none;
+  }
+}

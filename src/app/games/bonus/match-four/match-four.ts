@@ -1,11 +1,13 @@
-import { MatchFourBoardComponent, type MatchFourBoardConfig } from '../../../components/match-four-board/match-four-board.component.js';
-import type { TallyResult } from '../../../services/persistence/persistence.service.js';
-import { applyFields, choiceOf, pickFields, type Random, type Settings, type Snapshot, PICK_CODES, type KeyHint, DIFFICULTY_OPTION, type Difficulty, clamp } from '../../game.js';
-import { clickHint, type BonusGame, type BonusGameDefinition } from '../bonus-game.js';
+import type { TallyResult } from '../../results.js';
+import { PICK_CODES, type KeyHint } from '../../controls.js';
+import { clamp } from '../../geometry.js';
+import type { Difficulty } from '../../options.js';
+import type { Random } from '../../random.js';
+import { applyFields, pickFields, type Snapshot } from '../../saving.js';
+import { clickHint, type BonusGame } from '../bonus-game.js';
 import { digitFrom } from '../digit-key.js';
 import { OpponentTurn } from '../opponent-turn.js';
-import { FIRST_OPTION } from '../turns.js';
-import { COLOUR_OPTION, MATCH_FOUR_OPTIONS, chooseColumn } from './ai.js';
+import { chooseColumn } from './ai.js';
 import { COLUMNS, MatchFour, other, type Disc } from './rules.js';
 
 const CENTRE = Math.floor(COLUMNS / 2);
@@ -115,20 +117,3 @@ export class MatchFourRound implements BonusGame {
     return true;
   }
 }
-
-export const matchFourGame: BonusGameDefinition<MatchFourRound, MatchFourBoardConfig> = {
-  id: 'match-four',
-  options: MATCH_FOUR_OPTIONS,
-  create: (settings: Settings, random: Random) => new MatchFourRound({
-    playerDisc: choiceOf(settings, COLOUR_OPTION),
-    difficulty: choiceOf(settings, DIFFICULTY_OPTION),
-    aiFirst: choiceOf(settings, FIRST_OPTION) === 'ai',
-    random,
-  }),
-  board: {
-    create: (el, config, onSelect) => new MatchFourBoardComponent(el, config, onSelect),
-    config: ({ game, cursor, locked }) => ({ board: [...game.board], winLine: game.winLine, lastCell: game.lastCell, cursor, locked }),
-  },
-  // Results are kept per difficulty.
-  results: { kind: 'tally', key: (settings) => choiceOf(settings, DIFFICULTY_OPTION) },
-};

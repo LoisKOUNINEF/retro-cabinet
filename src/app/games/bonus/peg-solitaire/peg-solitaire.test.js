@@ -1,6 +1,7 @@
-import { defaultSettings } from '#root/dist/src/app/games/game.js';
+import { defaultSettings } from '#root/dist/src/app/games/options.js';
 import { CENTRE } from '#root/dist/src/app/games/bonus/peg-solitaire/boards.js';
-import { PegSolitaire, pegSolitaireGame } from '#root/dist/src/app/games/bonus/peg-solitaire/peg-solitaire.js';
+import { PegSolitaire } from '#root/dist/src/app/games/bonus/peg-solitaire/peg-solitaire.js';
+import { pegSolitaireGame } from '#root/dist/src/app/games/bonus/peg-solitaire/peg-solitaire.definition.js';
 
 const create = (options = {}) => new PegSolitaire({ board: 'english', undo: false, centre: false, ...options });
 

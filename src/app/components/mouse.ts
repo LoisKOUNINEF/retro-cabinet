@@ -1,5 +1,5 @@
-import type { MouseButton, MouseWheel } from '../games/game.js';
-import { capture } from './touch-controls/stick.js';
+import type { MouseButton, MouseWheel } from '../games/controls.js';
+import { capture } from './pointer.js';
 
 // What a board hands the mouse to, in board units (cells or canvas pixels).
 export interface MouseHandlers {

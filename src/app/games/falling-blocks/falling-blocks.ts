@@ -1,7 +1,10 @@
-import {
-  clamp, applyFields, cryptoRandom, cellAt, emptyGrid, levelFrom, levelOption, pick, pickFields, setCell,
-  type GridGame, type GameDefinition, type Grid, type MouseButton, type MouseWheel, type Random, type Snapshot, type KeyHint,
-} from '../game.js';
+import type { GridGame, GameDefinition } from '../game.js';
+import { cellAt, emptyGrid, setCell, type Grid } from '../cells.js';
+import type { MouseButton, MouseWheel, KeyHint } from '../controls.js';
+import { clamp } from '../geometry.js';
+import { levelFrom, levelOption } from '../levels.js';
+import { cryptoRandom, pick, type Random } from '../random.js';
+import { applyFields, pickFields, type Snapshot } from '../saving.js';
 import { DROP_REPEAT, fallingTouch, keyOfButton, keyOfWheel } from '../falling-controls.js';
 import { KINDS, TETROMINOES, type Shape, type TetrominoKind } from './tetrominoes.js';
 

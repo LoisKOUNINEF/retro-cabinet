@@ -1,4 +1,5 @@
-import { CHAIN_DELAY_MS, NavalBattle, navalBattleGame } from '#root/dist/src/app/games/bonus/naval-battle/naval-battle.js';
+import { CHAIN_DELAY_MS, NavalBattle } from '#root/dist/src/app/games/bonus/naval-battle/naval-battle.js';
+import { navalBattleGame } from '#root/dist/src/app/games/bonus/naval-battle/naval-battle.definition.js';
 import { AI_DELAY_MS } from '#root/dist/src/app/games/bonus/turns.js';
 
 const round = (overrides = {}) => new NavalBattle({ difficulty: 'easy', aiFirst: false, hitAgain: false, touching: true, random: () => 0, ...overrides });

@@ -1,6 +1,7 @@
 import { Component, html } from '../../../../core/index.js';
-import { HIT_SPRITE, MISS_SPRITE, type Shot } from '../../../games/bonus/naval-battle/fleet.js';
+import type { Shot } from '../../../games/bonus/naval-battle/fleet.js';
 import { pixelArt } from '../../pixel-art.js';
+import { HIT_SPRITE, MISS_SPRITE } from './marks.js';
 
 // A ship's cell: its bow (start), middle or stern (end), along (h) or across (v) the grid.
 export type Segment = `${'h' | 'v'}-${'start' | 'mid' | 'end'}`;

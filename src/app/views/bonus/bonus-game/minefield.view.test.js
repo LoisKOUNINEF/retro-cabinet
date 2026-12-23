@@ -1,5 +1,5 @@
 import { BonusGameView } from '#root/dist/src/app/views/bonus/bonus-game/bonus-game.view.js';
-import { minefieldGame } from '#root/dist/src/app/games/bonus/minefield/minefield.js';
+import { minefieldGame } from '#root/dist/src/app/games/bonus/minefield/minefield.definition.js';
 import { LONG_PRESS_MS } from '#root/dist/src/app/components/minefield-board/long-press.js';
 import { PersistenceService } from '#root/dist/src/app/services/persistence/persistence.service.js';
 

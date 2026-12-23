@@ -1,6 +1,6 @@
 import { AlienAttack, alienAttackGame } from '#root/dist/src/app/games/alien-attack/alien-attack.js';
 import { CANNON_Y } from '#root/dist/src/app/games/alien-attack/sprites.js';
-import { defaultSettings } from '#root/dist/src/app/games/game.js';
+import { defaultSettings } from '#root/dist/src/app/games/options.js';
 
 // random() = 0: bombs always come from the leftmost column.
 const newGame = (options = {}) => new AlienAttack({ random: () => 0, ...options });

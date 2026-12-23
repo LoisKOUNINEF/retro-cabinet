@@ -1,5 +1,5 @@
 import { hitRect, paddleBounce } from '#root/dist/src/app/games/brick-breaker/physics.js';
-import { rotate, withSpeed } from '#root/dist/src/app/games/game.js';
+import { rotate, withSpeed } from '#root/dist/src/app/games/geometry.js';
 
 const ball = (x, y) => ({ x, y, vx: 0, vy: 0, stuck: false, offset: 0 });
 const rect = { x: 10, y: 10, width: 16, height: 8 };

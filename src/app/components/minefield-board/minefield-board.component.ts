@@ -1,5 +1,5 @@
 import { html } from '../../../core/index.js';
-import type { CellState } from '../../games/bonus/minefield/minefield.js';
+import type { CellState } from '../../games/bonus/minefield/rules.js';
 import type { GridLayout } from '../../games/bonus/grid.js';
 import { gridLayoutOf } from '../grid-layout.js';
 import { UpdatableComponent } from '../updatable-component.js';

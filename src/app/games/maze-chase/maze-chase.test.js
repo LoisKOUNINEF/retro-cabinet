@@ -1,4 +1,5 @@
-import { MazeChase, mazeChaseGame, prizeFor, TICK_MS } from '#root/dist/src/app/games/maze-chase/maze-chase.js';
+import { MazeChase, mazeChaseGame, TICK_MS } from '#root/dist/src/app/games/maze-chase/maze-chase.js';
+import { prizeFor } from '#root/dist/src/app/games/maze-chase/levels.js';
 import { COMPACT } from '#root/dist/src/app/games/maze-chase/mazes.js';
 
 const UP = { x: 0, y: -1 };

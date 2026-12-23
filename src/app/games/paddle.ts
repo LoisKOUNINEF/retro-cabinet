@@ -1,4 +1,4 @@
-import { approach, clamp } from './game.js';
+import { approach, clamp } from './geometry.js';
 
 // Steepest bounce, off a paddle's ends, from straight ahead.
 const MAX_BOUNCE_ANGLE = Math.PI / 3;

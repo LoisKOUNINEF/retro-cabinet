@@ -1,4 +1,4 @@
-import { pick, type Random } from '../../game.js';
+import { pick, type Random } from '../../random.js';
 import { neighbours } from '../grid.js';
 
 // The grid's side: 10 × 10 cells, row by row.
@@ -150,21 +150,3 @@ export class Waters {
     return { result: this.isSunk(ship) ? 'sunk' : 'hit', ship };
   }
 }
-
-// Shown on a cell hit, and a cell missed.
-export const HIT_SPRITE = [
-  '#..#..#',
-  '.#.#.#.',
-  '..###..',
-  '#######',
-  '..###..',
-  '.#.#.#.',
-  '#..#..#',
-];
-export const MISS_SPRITE = [
-  '.....',
-  '.###.',
-  '.#.#.',
-  '.###.',
-  '.....',
-];

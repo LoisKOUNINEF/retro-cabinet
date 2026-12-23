@@ -1,9 +1,9 @@
 import { BonusGameView } from '#root/dist/src/app/views/bonus/bonus-game/bonus-game.view.js';
-import { matchFourGame } from '#root/dist/src/app/games/bonus/match-four/match-four.js';
-import { wariGame } from '#root/dist/src/app/games/bonus/wari/wari.js';
-import { matchingPairsGame } from '#root/dist/src/app/games/bonus/matching-pairs/matching-pairs.js';
-import { dotsAndBoxesGame } from '#root/dist/src/app/games/bonus/dots-and-boxes/dots-and-boxes.js';
-import { navalBattleGame } from '#root/dist/src/app/games/bonus/naval-battle/naval-battle.js';
+import { matchFourGame } from '#root/dist/src/app/games/bonus/match-four/match-four.definition.js';
+import { wariGame } from '#root/dist/src/app/games/bonus/wari/wari.definition.js';
+import { matchingPairsGame } from '#root/dist/src/app/games/bonus/matching-pairs/matching-pairs.definition.js';
+import { dotsAndBoxesGame } from '#root/dist/src/app/games/bonus/dots-and-boxes/dots-and-boxes.definition.js';
+import { navalBattleGame } from '#root/dist/src/app/games/bonus/naval-battle/naval-battle.definition.js';
 import { PersistenceService } from '#root/dist/src/app/services/persistence/persistence.service.js';
 
 const startBattle = () => {

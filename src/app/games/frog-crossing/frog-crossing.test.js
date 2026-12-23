@@ -1,7 +1,7 @@
-import {
-  BAY_CROCODILE_OUT_MS, BAY_CROCODILE_PEEK_MS, DYING_MS, FLY_STAYS_MS, FrogCrossing, HOP_MS, JAWS_CYCLE_MS, SNAKE_LENGTH,
-  frogCrossingGame,
-} from '#root/dist/src/app/games/frog-crossing/frog-crossing.js';
+import { DYING_MS, FrogCrossing, HOP_MS, JAWS_CYCLE_MS, frogCrossingGame } from '#root/dist/src/app/games/frog-crossing/frog-crossing.js';
+import { BAY_CROCODILE_OUT_MS, BAY_CROCODILE_PEEK_MS } from '#root/dist/src/app/games/frog-crossing/bay-crocodile.js';
+import { FLY_STAYS_MS } from '#root/dist/src/app/games/frog-crossing/fly.js';
+import { SNAKE_LENGTH } from '#root/dist/src/app/games/frog-crossing/snakes.js';
 import {
   BAYS, DIVE_UNDER_MS, HEIGHT, LANES, TILE, WIDTH, laneObjects, objectRects,
 } from '#root/dist/src/app/games/frog-crossing/field.js';
